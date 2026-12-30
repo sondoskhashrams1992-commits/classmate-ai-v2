@@ -290,7 +290,7 @@
       },
       seatingConfig: { cols: 4, rows: 3 },
       pickerExcludedIds: [],
-      settings: { keepServicesOnHide: true, soundEffects: true }
+      settings: { keepServicesOnHide: true, soundEffects: true, handsFreeVoice: true, spokenReplies: false }
     };
   }
 
@@ -390,18 +390,96 @@
     setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
   }
 
-  window._receiveNativeVoiceText = (text) => {
+  let activeSpeechRec = null;
+  let resumeMicAfterVoice = false;
+
+  function normalizeArabic(str) {
+    return String(str || '')
+      .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/ى/g, 'ي')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
+  }
+
+  function setVoiceListeningUI(listening, labelText) {
     const label = document.getElementById('globalVoiceLabel');
-    if (label) label.textContent = 'أمر صوتي (أردني / فصحى)';
+    const gBtn = document.getElementById('globalVoiceBtn');
+    const mBtn = document.getElementById('voiceModuleListenBtn');
+    if (label) label.textContent = labelText || (listening ? 'أستمع الآن... اضغطي للإيقاف' : 'أمر صوتي (أردني / فصحى)');
+    if (gBtn) {
+      gBtn.classList.toggle('animate-pulse', listening);
+      gBtn.classList.toggle('from-rose-500', listening);
+      gBtn.classList.toggle('to-orange-500', listening);
+      gBtn.classList.toggle('from-sky-500', !listening);
+      gBtn.classList.toggle('to-indigo-600', !listening);
+    }
+    if (mBtn) {
+      mBtn.innerHTML = listening
+        ? '<i data-lucide="square" class="w-5 h-5"></i>جاري الاستماع... اضغطي للإيقاف'
+        : '<i data-lucide="mic" class="w-5 h-5"></i>ابدئي التحدث الآن';
+      if (window.lucide) lucide.createIcons();
+    }
+  }
+
+  let handsFreeActive = false;
+  let handsFreeRestartTimer = null;
+  let speechLangIdx = 0;
+  const SPEECH_LANGS = ['ar-JO', 'ar-SA', 'ar'];
+
+  window._receiveNativeVoiceText = (text, isContinuous) => {
+    if (!isContinuous) {
+      setVoiceListeningUI(false);
+    }
     if (!text) return;
     const input = document.getElementById('voiceTextInput');
     if (input) input.value = text;
-    executeVoiceCommand(text);
+    executeVoiceCommand(text, { silentUnknown: !!isContinuous });
   };
 
-  window._notifyNativeVoiceCancelled = () => {
-    const label = document.getElementById('globalVoiceLabel');
-    if (label) label.textContent = 'أمر صوتي (أردني / فصحى)';
+  window._receiveNativeVoiceInterim = (text) => {
+    if (!text) return;
+    const fb = document.getElementById('voiceFeedback');
+    if (fb) {
+      fb.textContent = `أسمع: "${text}"`;
+      fb.classList.remove('hidden');
+    }
+  };
+
+  window._feedNativeMicLevel = (rawLevel) => {
+    const val = Math.max(0, Math.min(100, Number(rawLevel) || 0));
+    const gain = db.dragon.micGain || 1.6;
+    const scaled = Math.min(100, Math.round(val * (gain / 1.6)));
+    if (scaled > smoothedDbLevel) smoothedDbLevel = smoothedDbLevel * 0.45 + scaled * 0.55;
+    else smoothedDbLevel = smoothedDbLevel * 0.85 + scaled * 0.15;
+    currentDbLevel = Math.round(smoothedDbLevel);
+    micActive = true;
+
+    const eq = document.getElementById('micEqBars');
+    if (eq) {
+      const bars = eq.children;
+      for (let b = 0; b < bars.length; b++) {
+        const wave = Math.abs(Math.sin(Date.now() / 160 + b * 0.6));
+        const h = Math.max(12, Math.min(100, Math.round(currentDbLevel * (0.45 + wave * 0.75))));
+        bars[b].style.height = h + '%';
+      }
+    }
+    evaluateDragonStage(currentDbLevel);
+    updateDragonUI();
+  };
+
+  window._notifyNativeVoiceCancelled = (errMsg) => {
+    if (!handsFreeActive) {
+      setVoiceListeningUI(false);
+    }
+    if (errMsg && !handsFreeActive) toast(errMsg, 'warn');
   };
 
   function updateOnlineBadge() {
@@ -430,13 +508,14 @@
     setTimeout(() => el.remove(), 3500);
   }
 
-  function speakArabic(text) {
+  function speakArabic(text, force = false) {
+    if (!force && !db.settings.spokenReplies) return;
     try {
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'ar-JO';
-      u.rate = 1;
+      u.rate = 1.05;
       window.speechSynthesis.speak(u);
     } catch (e) {}
   }
@@ -545,127 +624,225 @@
     renderActiveModule();
   }
 
-  function executeVoiceCommand(rawText) {
+  let lastExecutedNorm = '';
+  let lastExecutedAt = 0;
+
+  function parseArabicNumber(normText) {
+    const numMatch = normText.match(/\b(\d+)\b/);
+    if (numMatch) return parseInt(numMatch[1], 10);
+    if (normText.includes('نقطتين') || normText.includes('نقطتان') || normText.includes('علامتين') || normText.includes('علامتان') || normText.includes('دقيقتين') || normText.includes('اثنين') || normText.includes('تنتين')) return 2;
+    if (normText.includes('ربع ساعه')) return 15;
+    if (normText.includes('نص ساعه') || normText.includes('نصف ساعه')) return 30;
+    if (normText.includes('عشر')) return 10;
+    if (normText.includes('تسع')) return 9;
+    if (normText.includes('ثمان') || normText.includes('تمن')) return 8;
+    if (normText.includes('سبع')) return 7;
+    if (normText.includes('ست')) return 6;
+    if (normText.includes('خمس')) return 5;
+    if (normText.includes('اربع')) return 4;
+    if (normText.includes('ثلاث') || normText.includes('تلات')) return 3;
+    if (normText.includes('دقيقه') || normText.includes('واحد')) return 1;
+    return null;
+  }
+
+  function executeVoiceCommand(rawText, opts = {}) {
     const text = (rawText || '').trim();
-    if (!text) return;
+    const norm = normalizeArabic(text);
+    if (!norm) return false;
+
+    const silentUnknown = !!opts.silentUnknown;
+    const now = Date.now();
+    if (silentUnknown && norm === lastExecutedNorm && (now - lastExecutedAt) < 2500) {
+      return false;
+    }
+
     const fb = document.getElementById('voiceFeedback');
-    fb.textContent = `الأمر: "${text}"`;
-    fb.classList.remove('hidden');
-
-    if (text.includes('خريطة المقاعد') || text.includes('المقاعد')) { switchModule('seating'); toast('تم فتح خريطة المقاعد'); return; }
-    if (text.includes('واجبات')) { switchModule('homework'); toast('تم فتح مدير الواجبات'); return; }
-    if (text.includes('تقرير نهاية اليوم') || text.includes('التقرير')) { switchModule('reports'); toast('تم فتح التقارير'); return; }
-    if (text.includes('المبتدأ والخبر') || text.includes('اختبريني') || text.includes('النحو')) { switchModule('arabic'); toast('تم فتح مختبر النحو'); return; }
-    if (text.includes('نشاط علاجي') || text.includes('نشاطاً علاجياً') || text.includes('الفجوات')) { switchModule('exitticket'); toast('تم فتح كاشف الفجوات والأنشطة العلاجية'); return; }
-    if (text.includes('اعرض النتائج') || text.includes('النتائج')) { switchModule('points'); return; }
-    if (text.includes('أعلن الفائز') || text.includes('الفائز')) { switchModule('points'); setTimeout(() => showPodiumModal(), 150); return; }
-
-    const clsMatch = db.classes.find(c => text.includes(c) || (text.includes('خامس باء') && c === 'الخامس ب') || (text.includes('خامس الف') && c === 'الخامس أ'));
-    if (clsMatch) {
-      db.activeClass = clsMatch;
-      document.getElementById('activeClassSelect').value = clsMatch;
-      saveDB();
-      toast(`تم فتح حصة ${clsMatch}`, 'success');
-      renderActiveModule();
-      return;
+    if (fb) {
+      fb.textContent = `سمعت: "${text}"`;
+      fb.classList.remove('hidden');
     }
 
-    if (text.includes('اختار طالبة') || text.includes('اختر طالبة') || text.includes('طالبة عشوائي')) {
-      switchModule('picker');
-      setTimeout(() => pickRandomStudent(1), 120);
-      return;
-    }
-
-    if (text.includes('أوقفي المؤقت') || text.includes('اوقف المؤقت') || text.includes('وقف المؤقت')) {
-      pauseTimer();
-      toast('تم إيقاف المؤقت');
-      return;
-    }
-    if (text.includes('كم بقي من الحصة') || text.includes('قديش ضايل')) {
-      const msg = `المتبقي من ${timerModeLabel}: ${Math.floor(timerSeconds / 60)} دقيقة و${timerSeconds % 60} ثانية`;
-      toast(msg, 'info');
-      speakArabic(msg);
-      return;
-    }
-    if (text.includes('مؤقت المجموعات')) {
-      startTimerPreset(5, 'مؤقت المجموعات');
-      switchModule('timer');
-      return;
-    }
-    if (text.includes('مؤقت') || text.includes('دقائق') || text.includes('دقيقة')) {
-      let mins = 5;
-      if (text.includes('عشر') || text.includes('10')) mins = 10;
-      else if (text.includes('دقيقتين') || text.includes('2')) mins = 2;
-      else if (text.includes('دقيقة') || text.includes('1')) mins = 1;
-      else {
-        const numMatch = text.match(/\d+/);
-        if (numMatch) mins = parseInt(numMatch[0], 10);
+    const done = (actionFn, toastMsg, type = 'success') => {
+      lastExecutedNorm = norm;
+      lastExecutedAt = Date.now();
+      const input = document.getElementById('voiceTextInput');
+      if (input) input.value = text;
+      if (fb) {
+        fb.textContent = `✓ ${toastMsg || text}`;
+        fb.classList.remove('hidden');
       }
-      startTimerPreset(mins, 'مؤقت صوتي');
-      switchModule('timer');
-      return;
+      if (actionFn) actionFn();
+      if (toastMsg) toast(toastMsg, type);
+      playBeep(740, 0.08);
+      return true;
+    };
+
+    const has = (...words) => words.some(w => norm.includes(normalizeArabic(w)));
+
+    // 1. Podium & Winners
+    if (has('اعلن الفائز', 'الفائز', 'الفايز', 'منصه التتويج', 'التتويج', 'من الفائز', 'مين فاز')) {
+      return done(() => { switchModule('points'); setTimeout(() => showPodiumModal(), 150); }, 'منصة التتويج والفائزين');
     }
 
-    if (text.includes('أنجزت هذه النقطة') || text.includes('انتهينا من هذا الهدف')) {
-      const pending = db.lessonPlan.items.find(i => i.status === 'pending');
-      if (pending) {
-        pending.status = 'completed';
-        saveDB();
-        toast(`تم إنجاز: ${pending.text}`, 'success');
-        renderActiveModule();
+    // 2. Class switching
+    for (const c of db.classes) {
+      const nc = normalizeArabic(c);
+      if (
+        norm.includes(nc) ||
+        (nc.includes('خامس ب') && has('خامس باء', 'خامس ب', 'الصف الخامس ب')) ||
+        (nc.includes('خامس ا') && has('خامس الف', 'خامس ا', 'الصف الخامس ا')) ||
+        (nc.includes('سادس ا') && has('سادس الف', 'سادس ا', 'الصف السادس ا'))
+      ) {
+        if (has('افتح', 'حصه', 'صف', 'غير', 'روح', 'انتقل') || norm === nc) {
+          return done(() => {
+            db.activeClass = c;
+            const sel = document.getElementById('activeClassSelect');
+            if (sel) sel.value = c;
+            saveDB();
+            renderActiveModule();
+          }, `تم فتح صف ${c}`);
+        }
       }
-      return;
-    }
-    if (text.includes('تخط هذه النقطة')) {
-      const pending = db.lessonPlan.items.find(i => i.status === 'pending');
-      if (pending) {
-        pending.status = 'skipped';
-        saveDB();
-        toast(`تم تجاوز العنصر ولن يُعاد التنبيه له`, 'info');
-        renderActiveModule();
-      }
-      return;
     }
 
-    const isDeduct = text.includes('اخصم') || text.includes('خصم') || text.includes('نقص');
-    let pts = 1;
-    if (text.includes('نقطتين') || text.includes('نقطتان') || text.includes('علامتين') || text.includes('2')) pts = 2;
-    else if (text.includes('ثلاث') || text.includes('3')) pts = 3;
-    else if (text.includes('خمس') || text.includes('5')) pts = 5;
+    // 3. Random student picker
+    if (has('اختار طالبه', 'اختر طالبه', 'اختاري طالبه', 'طالبه عشوائي', 'عجله', 'العجله', 'سحب', 'نقي طالبه', 'مين يجاوب', 'مين عليها الدور')) {
+      return done(() => { switchModule('picker'); setTimeout(() => pickRandomStudent(1), 120); }, 'اختيار طالبة عشوائياً');
+    }
+
+    // 4. Timer controls
+    if (has('وقف المؤقت', 'اوقف المؤقت', 'اوقفي المؤقت', 'ايقاف المؤقت', 'وقف التايمر', 'وقف الوقت')) {
+      return done(() => pauseTimer(), 'تم إيقاف المؤقت', 'info');
+    }
+    if (has('كمل المؤقت', 'استكمل المؤقت', 'شغل المؤقت', 'ابدا المؤقت', 'ابدئي المؤقت', 'بلش المؤقت')) {
+      return done(() => { resumeTimer(); switchModule('timer'); }, 'تم تشغيل المؤقت', 'info');
+    }
+    if (has('كم بقي', 'قديش ضايل', 'كم ضايل', 'كم الوقت', 'قديش الوقت')) {
+      const msg = `المتبقي: ${Math.floor(timerSeconds / 60)} دقيقة و${timerSeconds % 60} ثانية`;
+      return done(() => speakArabic(msg, true), msg, 'info');
+    }
+    if (has('مؤقت المجموعات')) {
+      return done(() => { startTimerPreset(5, 'مؤقت المجموعات'); switchModule('timer'); }, 'مؤقت المجموعات: 5 دقائق');
+    }
+    if (has('مؤقت', 'تايمر', 'دقائق', 'دقايق', 'دقيقه', 'ربع ساعه', 'نص ساعه', 'نصف ساعه')) {
+      const mins = Math.max(1, Math.min(180, parseArabicNumber(norm) || 5));
+      return done(() => { startTimerPreset(mins, 'مؤقت صوتي'); switchModule('timer'); }, `بدأ المؤقت: ${mins} دقيقة`);
+    }
+
+    // 5. Points (Groups & Students — very flexible Arabic/Jordanian)
+    const isDeduct = has('اخصم', 'خصم', 'نقص', 'شيل', 'انقص', 'اطرح');
+    const isAdd = has('نقط', 'علام', 'زيد', 'ضيف', 'اعطي', 'اعط', 'اعطيني', 'كافئ', 'ممتازه', 'احسنت', 'برافو', 'شطوره', 'يسلمو');
+    const parsedPts = parseArabicNumber(norm);
+    let pts = parsedPts && parsedPts <= 10 ? parsedPts : 1;
     if (isDeduct) pts = -pts;
 
-    if (text.includes('المجموعة')) {
+    if (has('المجموعه', 'مجموعه', 'فريق', 'الابداع', 'التميز', 'النور', 'الامل')) {
       let grp = null;
-      if (text.includes('الأولى') || text.includes('الاولى') || text.includes('1') || text.includes('الإبداع')) grp = db.groups[0];
-      else if (text.includes('الثانية') || text.includes('التانية') || text.includes('2') || text.includes('التميز')) grp = db.groups[1];
-      else if (text.includes('الثالثة') || text.includes('التالتة') || text.includes('3') || text.includes('النور')) grp = db.groups[2];
-      else if (text.includes('الرابعة') || text.includes('4') || text.includes('الأمل')) grp = db.groups[3];
-      if (grp) {
-        awardPoints('group', grp.id, pts, 'أمر صوتي');
-        return;
+      if (has('الاولي', 'الاول', '1', 'واحد', 'الابداع', 'ابداع')) grp = db.groups[0];
+      else if (has('الثانيه', 'التانيه', 'الثاني', '2', 'اثنين', 'التميز', 'تميز')) grp = db.groups[1];
+      else if (has('الثالثه', 'التالته', 'الثالث', '3', 'ثلاث', 'تلات', 'النور', 'نور')) grp = db.groups[2];
+      else if (has('الرابعه', 'الرابع', '4', 'اربع', 'الامل', 'امل')) grp = db.groups[3];
+      if (grp && (isAdd || isDeduct)) {
+        return done(() => awardPoints('group', grp.id, pts, 'أمر صوتي'), `${pts > 0 ? '+' : ''}${pts} ${grp.short}`);
+      }
+      if (grp && has('افتح', 'اعرض', 'نتائج', 'كم')) {
+        return done(() => switchModule('groups'), `المجموعات — ${grp.short}: ${grp.points}`, 'info');
       }
     }
 
-    if (text.includes('نقط') || text.includes('علام') || isDeduct) {
+    if (isAdd || isDeduct) {
       const matches = db.students.filter(s => {
-        const first = s.name.split(' ')[0];
-        return text.includes(s.name) || text.includes(first);
+        const nFull = normalizeArabic(s.name);
+        const nFirst = normalizeArabic(s.name.split(' ')[0]);
+        const tokens = norm.split(' ');
+        return norm.includes(nFull) || tokens.includes(nFirst) || tokens.includes('ل' + nFirst) || tokens.includes('ال' + nFirst);
       });
       if (matches.length === 1) {
-        awardPoints('student', matches[0].id, pts, 'أمر صوتي');
-        return;
-      } else if (matches.length > 1) {
-        openModal('توضيح الاسم المطلوب', `
-          <p class="text-slate-300">يوجد أكثر من طالبة بهذا الاسم، اختاري الطالبة المقصودة:</p>
-          <div class="grid gap-2 mt-3">
-            ${matches.map(m => `<button onclick="window._confirmVoicePoint('${m.id}', ${pts})" class="p-3 rounded-xl bg-slate-800 hover:bg-sky-600/30 border border-slate-700 text-right font-bold">${m.name} — ${m.className}</button>`).join('')}
-          </div>
-        `);
-        return;
+        return done(() => awardPoints('student', matches[0].id, pts, 'أمر صوتي'), `${pts > 0 ? '+' : ''}${pts} لـ ${matches[0].name}`);
+      }
+      // Prefer active class student when duplicate first names exist across classes
+      const activeMatches = matches.filter(m => m.className === db.activeClass);
+      if (activeMatches.length === 1) {
+        return done(() => awardPoints('student', activeMatches[0].id, pts, 'أمر صوتي'), `${pts > 0 ? '+' : ''}${pts} لـ ${activeMatches[0].name}`);
+      }
+      if (matches.length > 1) {
+        return done(() => {
+          openModal('توضيح الاسم المطلوب', `
+            <p class="text-slate-300">يوجد أكثر من طالبة بهذا الاسم، اختاري الطالبة المقصودة:</p>
+            <div class="grid gap-2 mt-3">
+              ${matches.map(m => `<button onclick="window._confirmVoicePoint('${m.id}', ${pts})" class="p-3 rounded-xl bg-slate-800 hover:bg-sky-600/30 border border-slate-700 text-right font-bold">${m.name} — ${m.className}</button>`).join('')}
+            </div>
+          `);
+        }, 'اختاري الطالبة المقصودة', 'info');
       }
     }
 
-    toast(`لم يتم التعرف على أمر مطابق لـ: "${text}". جربي: نقطة لشمس، أعطيني 5 دقائق، اختار طالبة.`, 'warn');
+    // 6. Lesson plan progress
+    if (has('انجزت', 'انتهينا من', 'تم الهدف', 'خلصنا النقطه', 'انجز النقطه')) {
+      const pending = db.lessonPlan.items.find(i => i.status === 'pending');
+      if (pending) {
+        return done(() => { pending.status = 'completed'; saveDB(); renderActiveModule(); }, `تم إنجاز: ${pending.text}`);
+      }
+    }
+    if (has('تخط', 'تجاوز', 'عدي النقطه')) {
+      const pending = db.lessonPlan.items.find(i => i.status === 'pending');
+      if (pending) {
+        return done(() => { pending.status = 'skipped'; saveDB(); renderActiveModule(); }, 'تم تخطي النقطة', 'info');
+      }
+    }
+
+    // 7. Traffic light quick states
+    if (has('هدوء', 'اخضر', 'التزام')) {
+      return done(() => { db.traffic.state = 'green'; saveDB(); updateMiniBadges(); if (db.activeModule === 'traffic') renderActiveModule(); }, 'إشارة المرور: هدوء والتزام');
+    }
+    if (has('اصفر', 'تنبيه', 'انتباه')) {
+      return done(() => { db.traffic.state = 'yellow'; saveDB(); updateMiniBadges(); if (db.activeModule === 'traffic') renderActiveModule(); }, 'إشارة المرور: تنبيه', 'warn');
+    }
+    if (has('احمر', 'توقف', 'صوت عالي', 'ازعاج', 'سكوت')) {
+      return done(() => { db.traffic.state = 'red'; saveDB(); updateMiniBadges(); if (db.activeModule === 'traffic') renderActiveModule(); }, 'إشارة المرور: توقف للهدوء', 'error');
+    }
+
+    // 8. Dragon manual stage preview
+    if (has('نيم التنين', 'تنين نائم')) return done(() => { switchModule('dragon'); setDragonStage('sleeping'); }, 'التنين نائم 💤');
+    if (has('صحي التنين', 'تنين يستيقظ')) return done(() => { switchModule('dragon'); setDragonStage('waking'); }, 'التنين يستيقظ 👀');
+    if (has('التنين غاضب', 'تنين غاضب')) return done(() => { switchModule('dragon'); setDragonStage('angry'); }, 'التنين غاضب 😠');
+    if (has('نار التنين', 'ينفث النار')) return done(() => { switchModule('dragon'); setDragonStage('fire'); }, 'التنين ينفث النار 🔥');
+
+    // 9. Navigate to ANY module by voice
+    const navMap = [
+      [['التنين', 'تنين'], 'dragon', 'التنين التفاعلي'],
+      [['المساعد الصوتي', 'الصوت', 'اوامر صوتيه'], 'voice', 'المساعد الصوتي'],
+      [['النتائج', 'النقاط', 'النقط'], 'points', 'النقاط'],
+      [['المجموعات', 'الفرق'], 'groups', 'المجموعات'],
+      [['الطالبات', 'اسماء الطالبات', 'كشف الطالبات'], 'students', 'الطالبات'],
+      [['الواجبات', 'واجب'], 'homework', 'الواجبات'],
+      [['الخطه', 'خطه الدرس', 'التحضير'], 'lesson', 'خطة الدرس'],
+      [['السبوره', 'اللوح', 'الرسم'], 'whiteboard', 'السبورة التفاعلية'],
+      [['الالعاب', 'لعبه', 'تحدي'], 'games', 'الألعاب التعليمية'],
+      [['التقارير', 'تقرير نهايه اليوم', 'تقرير'], 'reports', 'التقارير'],
+      [['المكتبه', 'الملفات', 'العروض'], 'library', 'المكتبة'],
+      [['الاعدادات', 'الضبط', 'نسخه احتياطيه'], 'settings', 'الإعدادات'],
+      [['اشاره المرور', 'المرور'], 'traffic', 'إشارة المرور'],
+      [['خريطه المقاعد', 'المقاعد', 'الاماكن'], 'seating', 'خريطة المقاعد'],
+      [['الملصقات', 'ستيكر'], 'stickers', 'الملصقات الذكية'],
+      [['الحضور', 'الغياب', 'تفقد'], 'attendance', 'الحضور والغياب'],
+      [['بطاقه الخروج', 'نشاط علاجي', 'الفجوات', 'كاشف الفجوات'], 'exitticket', 'بطاقة الخروج والفجوات'],
+      [['الاوسمه', 'وسام', 'شهاده'], 'badges', 'أوسمة الإنجاز'],
+      [['المبتدا والخبر', 'اختبريني', 'النحو', 'العربي', 'اللغه العربيه'], 'arabic', 'مختبرات اللغة العربية'],
+      [['اوراق العمل', 'ورقه عمل', 'التفريد'], 'worksheets', 'أوراق العمل'],
+      [['اولياء الامور', 'ولي الامر', 'الاهل', 'الاهالي'], 'parents', 'تواصل أولياء الأمور']
+    ];
+    for (const [keywords, modId, label] of navMap) {
+      if (has(...keywords)) {
+        return done(() => switchModule(modId), `فتح: ${label}`, 'info');
+      }
+    }
+
+    // In continuous hands-free mode, quietly ignore classroom chatter instead of nagging!
+    if (!silentUnknown) {
+      toast(`سمعت: "${text}" — جربي: نقطة لشمس، 5 دقائق، اختار طالبة، السبورة، المنصة.`, 'warn');
+    }
+    return false;
   }
 
   window._confirmVoicePoint = (studentId, pts) => {
@@ -2004,6 +2181,14 @@
           <input type="checkbox" ${db.settings.soundEffects ? 'checked' : ''} onchange="window._toggleSfx(this.checked)" class="accent-sky-500" />
           تفعيل المؤثرات الصوتية والتنبيهات
         </label>
+        <label class="flex items-center gap-2 text-sm text-slate-200">
+          <input type="checkbox" ${db.settings.handsFreeVoice !== false ? 'checked' : ''} onchange="window._toggleHandsFree(this.checked)" class="accent-emerald-500" />
+          الاستماع التلقائي المستمر وتحريك التنين مباشرة عند الدخول (بدون ضغط متكرر)
+        </label>
+        <label class="flex items-center gap-2 text-sm text-slate-200">
+          <input type="checkbox" ${db.settings.spokenReplies ? 'checked' : ''} onchange="window._toggleSpokenReplies(this.checked)" class="accent-purple-500" />
+          تفعيل الرد الصوتي المنطوق (إيقافه يجعل التنفيذ صامتاً وسريعاً دون مقاطعتك)
+        </label>
         <div class="flex flex-wrap gap-3">
           <button onclick="window._exportBackup()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">تنزيل نسخة احتياطية (JSON)</button>
           <button onclick="window._resetDemoData()" class="px-4 py-2 rounded-xl bg-rose-600/80 text-white text-xs font-bold">إعادة ضبط البيانات الافتراضية</button>
@@ -2012,6 +2197,13 @@
     `;
   }
   window._toggleSfx = (v) => { db.settings.soundEffects = v; saveDB(); };
+  window._toggleHandsFree = (v) => {
+    db.settings.handsFreeVoice = v;
+    saveDB();
+    if (v) startHandsFreeMode(true);
+    else stopHandsFreeMode();
+  };
+  window._toggleSpokenReplies = (v) => { db.settings.spokenReplies = v; saveDB(); };
   window._exportBackup = () => {
     triggerNativeOrBlobDownload(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), `ClassMate_AI_Backup_${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
     toast('تم تصدير النسخة الاحتياطية', 'success');
@@ -2392,36 +2584,141 @@
     saveDB(); toast('تم اعتماد الرسالة ونسخها جاهزة للإرسال', 'success'); renderActiveModule();
   };
 
-  function triggerSpeechRecognition() {
-    if (isAndroidNative() && typeof window.AndroidBridge.startVoiceInput === 'function') {
-      document.getElementById('globalVoiceLabel').textContent = 'أستمع الآن...';
-      window.AndroidBridge.startVoiceInput('ar-JO');
-      return;
-    }
+  function startWebSpeechLoop() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      toast('المتصفح لا يدعم التعرف الصوتي المباشر؛ اكتبي الأمر في الخانة بالأعلى.', 'warn');
-      return;
+    if (!SR) return false;
+    if (activeSpeechRec) {
+      try { activeSpeechRec.stop(); } catch (_) {}
+      activeSpeechRec = null;
     }
+
     const rec = new SR();
-    rec.lang = 'ar-JO';
+    rec.lang = SPEECH_LANGS[speechLangIdx] || 'ar-JO';
+    rec.continuous = true;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
-    document.getElementById('globalVoiceLabel').textContent = 'أستمع الآن...';
+    let lastInterim = '';
+    let finalExecutedForPhrase = false;
+
+    activeSpeechRec = rec;
+    setVoiceListeningUI(true, 'يستمع تلقائياً...');
+
     rec.onresult = (e) => {
-      const res = e.results[e.results.length - 1];
-      const t = res[0].transcript;
-      document.getElementById('voiceTextInput').value = t;
-      if (res.isFinal) executeVoiceCommand(t);
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        const t = (res[0] && res[0].transcript ? res[0].transcript : '').trim();
+        if (!t) continue;
+        lastInterim = t;
+        const fb = document.getElementById('voiceFeedback');
+        if (fb) {
+          fb.textContent = `أسمع: "${t}"`;
+          fb.classList.remove('hidden');
+        }
+        if (res.isFinal) {
+          finalExecutedForPhrase = true;
+          const input = document.getElementById('voiceTextInput');
+          if (input) input.value = t;
+          executeVoiceCommand(t, { silentUnknown: handsFreeActive });
+          lastInterim = '';
+        }
+      }
     };
+
     rec.onerror = (ev) => {
-      const msg = ev.error === 'not-allowed'
-        ? 'يرجى السماح بإذن الميكروفون من المتصفح لتشغيل الأوامر الصوتية.'
-        : 'لم ألتقط صوتاً واضحاً، حاولي مجدداً أو اكتبي الأمر.';
-      toast(msg, 'warn');
+      if (ev.error === 'language-not-supported' && speechLangIdx < SPEECH_LANGS.length - 1) {
+        speechLangIdx++;
+        return;
+      }
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        handsFreeActive = false;
+        setVoiceListeningUI(false);
+        toast('يرجى السماح بإذن الميكروفون من المتصفح لتشغيل الاستماع التلقائي.', 'warn');
+        return;
+      }
+      // Quietly ignore no-speech / aborted during continuous classroom mode
+      if (!handsFreeActive && ev.error !== 'no-speech' && ev.error !== 'aborted') {
+        const msg = ev.error === 'network'
+          ? 'التعرف الصوتي يحتاج اتصالاً بالإنترنت.'
+          : 'تعذر التقاط الصوت مؤقتاً، جربي مجدداً.';
+        toast(msg, 'warn');
+      }
     };
-    rec.onend = () => { document.getElementById('globalVoiceLabel').textContent = 'أمر صوتي (أردني / فصحى)'; };
-    try { rec.start(); } catch (e) { toast('تعذر بدء الاستماع الصوتي.', 'warn'); }
+
+    rec.onend = () => {
+      if (!finalExecutedForPhrase && lastInterim) {
+        executeVoiceCommand(lastInterim, { silentUnknown: handsFreeActive });
+      }
+      activeSpeechRec = null;
+      if (handsFreeActive) {
+        clearTimeout(handsFreeRestartTimer);
+        handsFreeRestartTimer = setTimeout(() => {
+          if (handsFreeActive) startWebSpeechLoop();
+        }, 450);
+      } else {
+        setVoiceListeningUI(false);
+      }
+    };
+
+    try {
+      rec.start();
+      return true;
+    } catch (_) {
+      activeSpeechRec = null;
+      if (handsFreeActive) {
+        clearTimeout(handsFreeRestartTimer);
+        handsFreeRestartTimer = setTimeout(() => {
+          if (handsFreeActive) startWebSpeechLoop();
+        }, 900);
+      }
+      return false;
+    }
+  }
+
+  function startHandsFreeMode(announce = false) {
+    handsFreeActive = true;
+    setVoiceListeningUI(true, 'يستمع تلقائياً...');
+
+    // Android APK: use headless continuous native SpeechRecognizer that ALSO feeds live Dragon RMS levels!
+    if (isAndroidNative() && typeof window.AndroidBridge.startContinuousListening === 'function') {
+      window.AndroidBridge.startContinuousListening('ar-JO');
+      if (announce) toast('تم تشغيل الاستماع التلقائي والتنين معاً', 'success');
+      return;
+    }
+
+    // Web / PWA: start both live Dragon mic monitor AND continuous Web Speech Recognition
+    if (!micActive) {
+      startMicMonitor().catch(() => {});
+    }
+    const ok = startWebSpeechLoop();
+    if (!ok) {
+      handsFreeActive = false;
+      setVoiceListeningUI(false);
+      if (announce) toast('المتصفح لا يدعم التعرف الصوتي المباشر؛ جربي Chrome أو تطبيق الأندرويد.', 'warn');
+    } else if (announce) {
+      toast('الوضع التلقائي يعمل الآن — تحدثي مباشرة وسيستجيب ويتحرك معك', 'success');
+    }
+  }
+
+  function stopHandsFreeMode() {
+    handsFreeActive = false;
+    clearTimeout(handsFreeRestartTimer);
+    if (isAndroidNative() && typeof window.AndroidBridge.stopContinuousListening === 'function') {
+      window.AndroidBridge.stopContinuousListening();
+    }
+    if (activeSpeechRec) {
+      try { activeSpeechRec.stop(); } catch (_) {}
+      activeSpeechRec = null;
+    }
+    setVoiceListeningUI(false);
+  }
+
+  function triggerSpeechRecognition() {
+    if (handsFreeActive) {
+      stopHandsFreeMode();
+      toast('تم إيقاف الاستماع التلقائي مؤقتاً', 'info');
+      return;
+    }
+    startHandsFreeMode(true);
   }
 
   async function openFloatingPiP() {
@@ -2534,6 +2831,27 @@
         splash.style.opacity = '0';
         setTimeout(() => splash.remove(), 500);
       }, 1150);
+    }
+
+    // Auto-start hands-free continuous voice + Dragon sound monitor seamlessly
+    if (db.settings.handsFreeVoice !== false) {
+      if (isAndroidNative()) {
+        setTimeout(() => {
+          if (db.settings.handsFreeVoice !== false && !handsFreeActive) {
+            startHandsFreeMode(false);
+          }
+        }, 700);
+      } else {
+        const autoWake = () => {
+          document.removeEventListener('pointerdown', autoWake, true);
+          document.removeEventListener('keydown', autoWake, true);
+          if (db.settings.handsFreeVoice !== false && !handsFreeActive) {
+            startHandsFreeMode(false);
+          }
+        };
+        document.addEventListener('pointerdown', autoWake, true);
+        document.addEventListener('keydown', autoWake, true);
+      }
     }
   }
 
