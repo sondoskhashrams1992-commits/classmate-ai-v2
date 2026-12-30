@@ -1,0 +1,60 @@
+{
+  "name": "ClassMate AI V2 — المساعد الصفي الذكي",
+  "short_name": "ClassMate AI",
+  "description": "المساعدة الذكية للمعلمة داخل الصف: التنين التفاعلي، الأوامر الصوتية، النقاط، المجموعات، الطالبات، الواجبات، المؤقت، السبورة، الألعاب، والتقارير.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "التنين التفاعلي",
+      "short_name": "التنين",
+      "url": "./index.html?module=dragon",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "النقاط والتحفيز",
+      "short_name": "النقاط",
+      "url": "./index.html?module=points",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "المؤقت الذكي",
+      "short_name": "المؤقت",
+      "url": "./index.html?module=timer",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "السبورة التفاعلية",
+      "short_name": "السبورة",
+      "url": "./index.html?module=whiteboard",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

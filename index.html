@@ -1,0 +1,2572 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="description" content="ClassMate AI V2 — المساعد الصفي الذكي للمعلمة: إدارة السلوك والتنين التفاعلي، الأوامر الصوتية، النقاط، المجموعات، الواجبات، المؤقت، السبورة، الألعاب، والتقارير." />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ClassMate AI" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <title>ClassMate AI V2 — المساعد الصفي الذكي</title>
+  <script src="./vendor/tailwind.js"></script>
+  <script src="./vendor/lucide.min.js"></script>
+  <script src="./vendor/chart.umd.min.js"></script>
+  <script src="./vendor/confetti.browser.min.js"></script>
+  <link rel="stylesheet" href="./vendor/cairo.css" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --card: #243247;
+      --accent: #38bdf8;
+      --accent2: #a855f7;
+    }
+    * { box-sizing: border-box; font-family: 'Cairo', system-ui, -apple-system, sans-serif; }
+    body { background: #0b1120; color: #f1f5f9; margin: 0; overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    .glass { background: rgba(30, 41, 59, 0.88); backdrop-filter: blur(14px); border: 1px solid rgba(148, 163, 184, 0.16); }
+    .dock-btn { transition: all 0.18s ease; }
+    .dock-btn:hover { transform: translateY(-2px); }
+    .dock-btn.active { background: linear-gradient(135deg, #0284c7, #7c3aed); color: #fff; box-shadow: 0 6px 18px rgba(56, 189, 248, 0.28); }
+    @keyframes dragonPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    .dragon-anim { animation: dragonPulse 1.8s infinite ease-in-out; }
+    html {
+      scroll-padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+      scroll-padding-top: calc(4.5rem + env(safe-area-inset-top, 0px));
+      background: #0b1120;
+    }
+    header.glass {
+      padding-top: max(0.625rem, env(safe-area-inset-top, 0px));
+      padding-left: max(1rem, env(safe-area-inset-left, 0px));
+      padding-right: max(1rem, env(safe-area-inset-right, 0px));
+    }
+    #floatingDock {
+      bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+    }
+    #mainWorkspace {
+      padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
+    }
+    h1, h2, h3 { text-wrap: balance; }
+    p, li { text-wrap: pretty; }
+    img, video { max-inline-size: 100%; }
+    body { overflow-wrap: break-word; -webkit-tap-highlight-color: transparent; }
+    @media (pointer: coarse) {
+      :where(button, select, input:not([type="checkbox"], [type="radio"]), [role="button"]) {
+        min-block-size: 40px;
+      }
+      .dock-btn { min-inline-size: 44px; min-block-size: 44px; }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      .print-area { display: block !important; background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Chibi Welcome Splash Screen -->
+  <div id="chibiSplash" class="no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#0b1120] transition-opacity duration-500 cursor-pointer" onclick="this.style.opacity='0';setTimeout(()=>this.remove(),480);" aria-label="شاشة الترحيب">
+    <div class="relative p-1 rounded-[28px] bg-gradient-to-br from-sky-400 via-purple-400 to-fuchsia-400 shadow-2xl shadow-purple-500/30">
+      <img src="./assets/chibi.jpg" alt="تشيبي المعلمة سندس" class="w-44 sm:w-52 aspect-[2/3] object-cover object-top rounded-[24px] bg-[#d8c7f7]" />
+    </div>
+    <h2 class="mt-4 text-xl sm:text-2xl font-extrabold text-white tracking-tight">ClassMate AI <span class="text-xs px-2 py-0.5 rounded-full bg-purple-500/25 text-purple-200 align-middle">V2</span></h2>
+    <p class="mt-1 text-sm font-bold text-purple-300">المعلمة سندس • معاً .. نصنع فرقاً 💜</p>
+    <p class="mt-2 text-[11px] text-slate-400">اضغطي للدخول مباشرة</p>
+  </div>
+
+  <!-- Top Header -->
+  <header class="no-print glass sticky top-0 z-40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <button type="button" onclick="window._showChibiModal && window._showChibiModal()" class="w-11 h-11 rounded-xl p-[2px] bg-gradient-to-br from-sky-400 to-purple-500 shadow-lg hover:scale-105 transition shrink-0" title="تشيبي المعلمة سندس">
+        <img src="./assets/chibi-avatar.jpg" alt="تشيبي المعلمة سندس" class="w-full h-full object-cover object-top rounded-[10px]" />
+      </button>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white">ClassMate AI <span class="text-xs px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 font-bold">V2</span></h1>
+          <span id="onlineBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">متصل</span>
+        </div>
+        <p class="text-xs text-slate-400">المساعدة الذكية للمعلمة سندس داخل الصف</p>
+      </div>
+    </div>
+
+    <!-- Quick Status Bar -->
+    <div class="flex flex-wrap items-center gap-2">
+      <select id="activeClassSelect" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs sm:text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:border-sky-500"></select>
+
+      <div id="miniTrafficBadge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs cursor-pointer" title="إشارة المرور الصفية">
+        <span id="miniTrafficDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span id="miniTrafficText">هدوء والتزام</span>
+      </div>
+
+      <div id="miniTimerBadge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono cursor-pointer" title="المؤقت">
+        <i data-lucide="clock" class="w-3.5 h-3.5 text-sky-400"></i>
+        <span id="miniTimerText">45:00</span>
+      </div>
+
+      <button id="pwaInstallBtn" class="hidden flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow" title="تثبيت التطبيق على الجهاز">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span>تثبيت التطبيق</span>
+      </button>
+
+      <button id="pipToggleBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition" title="فتح نافذة عائمة فوق البرامج (Chrome/Edge)">
+        <i data-lucide="picture-in-picture-2" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">نافذة فوق البرامج</span>
+      </button>
+
+      <button id="toggleDockBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs border border-slate-700" title="إظهار/إخفاء الشريط العائم">
+        <i data-lucide="panel-bottom" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">الشريط العائم</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Voice Command Quick Bar -->
+  <div class="no-print bg-slate-900/90 border-b border-slate-800 px-4 py-2 flex flex-wrap items-center gap-2">
+    <button id="globalVoiceBtn" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-sky-500 to-indigo-600 hover:opacity-95 text-white text-xs font-bold shadow">
+      <i data-lucide="mic" class="w-4 h-4"></i>
+      <span id="globalVoiceLabel">أمر صوتي (أردني / فصحى)</span>
+    </button>
+    <div class="flex-1 min-w-[220px] flex items-center gap-2">
+      <input id="voiceTextInput" type="text" placeholder="اكتبي أمراً أو انطقي مثل: نقطة لشمس | أعطيني 5 دقائق | اختار طالبة | أعلن الفائز" class="w-full bg-slate-800/90 border border-slate-700 rounded-full px-4 py-1.5 text-xs sm:text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500" />
+      <button id="runTextCmdBtn" class="px-3.5 py-1.5 rounded-full bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">تنفيذ</button>
+    </div>
+    <div id="voiceFeedback" class="text-xs text-sky-300 font-medium hidden"></div>
+  </div>
+
+  <!-- Secondary Quick Tabs (Classroom Tools) -->
+  <div class="no-print bg-slate-900/60 border-b border-slate-800/80 px-4 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+    <button data-module="traffic" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">🚦 إشارة المرور</button>
+    <button data-module="picker" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">🎡 الاختيار العشوائي والعجلة</button>
+    <button data-module="seating" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">🪑 خريطة المقاعد</button>
+    <button data-module="stickers" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">⭐ الملصقات الذكية</button>
+    <button data-module="attendance" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">📋 الحضور والغياب</button>
+    <button data-module="exitticket" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">🎫 بطاقة الخروج والفجوات</button>
+    <button data-module="badges" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">🏅 أوسمة الإنجاز</button>
+    <button data-module="arabic" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">📖 مختبرات اللغة العربية</button>
+    <button data-module="worksheets" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">📝 أوراق العمل والتفريد</button>
+    <button data-module="parents" class="sub-nav-btn text-xs px-3 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 whitespace-nowrap">💬 تواصل أولياء الأمور</button>
+  </div>
+
+  <!-- Main Workspace -->
+  <main id="mainWorkspace" class="flex-1 p-4 sm:p-6 pb-28 max-w-7xl w-full mx-auto"></main>
+
+  <!-- Floating Always-on-Top 14-Icon Dock -->
+  <div id="floatingDock" class="no-print fixed bottom-3 left-1/2 -translate-x-1/2 z-50 glass rounded-2xl shadow-2xl px-2.5 py-2 max-w-[96vw] flex items-center gap-1.5 overflow-x-auto">
+    <div id="dockHandle" class="cursor-grab px-1 text-slate-400 hover:text-white flex items-center" title="سحب الشريط العائم">
+      <i data-lucide="grip-vertical" class="w-4 h-4"></i>
+    </div>
+    <div id="dockItems" class="flex items-center gap-1"></div>
+    <button id="closeDockBtn" class="mr-1 p-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-300" title="إخفاء الشريط العائم">
+      <i data-lucide="x" class="w-4 h-4"></i>
+    </button>
+  </div>
+
+  <!-- Floating Stickers Overlay Layer -->
+  <div id="stickersOverlay" class="no-print fixed inset-0 pointer-events-none z-30 overflow-hidden"></div>
+
+  <!-- In-App Modal -->
+  <div id="appModal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-700">
+        <h3 id="modalTitle" class="text-base font-bold text-white"></h3>
+        <button id="modalCloseBtn" class="p-1 rounded-lg hover:bg-slate-700 text-slate-300"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="modalBody" class="p-5 overflow-y-auto text-sm text-slate-200 space-y-3"></div>
+      <div id="modalFooter" class="px-5 py-3 border-t border-slate-700 flex justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="no-print fixed top-16 left-4 z-50 space-y-2 max-w-sm"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'classmate_ai_v2_db';
+
+  const DEFAULT_GROUPS = [
+    { id: 'g1', name: 'المجموعة الأولى (الإبداع)', short: 'الإبداع', color: '#38bdf8', points: 12 },
+    { id: 'g2', name: 'المجموعة الثانية (التميز)', short: 'التميز', color: '#a855f7', points: 15 },
+    { id: 'g3', name: 'المجموعة الثالثة (النور)', short: 'النور', color: '#10b981', points: 10 },
+    { id: 'g4', name: 'المجموعة الرابعة (الأمل)', short: 'الأمل', color: '#f59e0b', points: 14 }
+  ];
+
+  const DEFAULT_STUDENTS = [
+    { id: 's1', name: 'شمس العلي', className: 'الخامس أ', groupId: 'g1', seat: 1, points: 9, participation: 6, hwMissed: 0, attendance: 'حاضرة', level: 'متقدم', evalScore: 95, badges: [{ id: 'b5', name: 'وسام الإعراب', date: '2026-12-10' }], notes: ['مشاركة متميزة في تحليل الجملة الاسمية'], photo: '' },
+    { id: 's2', name: 'أريج منصور', className: 'الخامس أ', groupId: 'g2', seat: 2, points: 11, participation: 7, hwMissed: 0, attendance: 'حاضرة', level: 'متقدم', evalScore: 92, badges: [{ id: 'b2', name: 'وسام الإبداع', date: '2026-12-09' }], notes: ['إتقان واضح لقواعد الهمزات'], photo: '' },
+    { id: 's3', name: 'تالا الحسن', className: 'الخامس أ', groupId: 'g1', seat: 3, points: 7, participation: 4, hwMissed: 1, attendance: 'حاضرة', level: 'متوسط', evalScore: 81, badges: [], notes: [], photo: '' },
+    { id: 's4', name: 'جود خليل', className: 'الخامس أ', groupId: 'g2', seat: 4, points: 5, participation: 3, hwMissed: 3, attendance: 'حاضرة', level: 'أساسي', evalScore: 68, badges: [], notes: ['تحتاج متابعة في إنجاز الواجبات'], photo: '' },
+    { id: 's5', name: 'لين السالم', className: 'الخامس أ', groupId: 'g3', seat: 5, points: 8, participation: 5, hwMissed: 0, attendance: 'حاضرة', level: 'متوسط', evalScore: 86, badges: [{ id: 'b3', name: 'وسام التعاون', date: '2026-12-08' }], notes: [], photo: '' },
+    { id: 's6', name: 'سارة ناصر', className: 'الخامس أ', groupId: 'g3', seat: 6, points: 6, participation: 3, hwMissed: 0, attendance: 'متأخرة', level: 'متوسط', evalScore: 79, badges: [], notes: [], photo: '' },
+    { id: 's7', name: 'ميار الخطيب', className: 'الخامس أ', groupId: 'g4', seat: 7, points: 10, participation: 6, hwMissed: 0, attendance: 'حاضرة', level: 'متقدم', evalScore: 90, badges: [{ id: 'b4', name: 'وسام القراءة', date: '2026-12-11' }], notes: [], photo: '' },
+    { id: 's8', name: 'رند عودة', className: 'الخامس أ', groupId: 'g4', seat: 8, points: 4, participation: 2, hwMissed: 3, attendance: 'حاضرة', level: 'أساسي', evalScore: 64, badges: [], notes: ['تحتاج تدريباً إضافياً في ضبط الخبر'], photo: '' },
+    { id: 's9', name: 'نور الزعبي', className: 'الخامس ب', groupId: 'g1', seat: 1, points: 8, participation: 5, hwMissed: 0, attendance: 'حاضرة', level: 'متوسط', evalScore: 85, badges: [], notes: [], photo: '' },
+    { id: 's10', name: 'دانا حمدان', className: 'الخامس ب', groupId: 'g2', seat: 2, points: 9, participation: 5, hwMissed: 0, attendance: 'حاضرة', level: 'متقدم', evalScore: 91, badges: [], notes: [], photo: '' },
+    { id: 's11', name: 'هيا محمود', className: 'الخامس ب', groupId: 'g3', seat: 3, points: 6, participation: 4, hwMissed: 1, attendance: 'غائبة', level: 'متوسط', evalScore: 77, badges: [], notes: [], photo: '' },
+    { id: 's12', name: 'رهف طه', className: 'الخامس ب', groupId: 'g4', seat: 4, points: 7, participation: 4, hwMissed: 0, attendance: 'حاضرة', level: 'أساسي', evalScore: 72, badges: [], notes: [], photo: '' }
+  ];
+
+  const DEFAULT_BADGES = [
+    { id: 'b1', name: 'وسام المثابرة', icon: '🔥', desc: 'للاستمرار والاجتهاد' },
+    { id: 'b2', name: 'وسام الإبداع', icon: '💡', desc: 'للتفكير الإبداعي' },
+    { id: 'b3', name: 'وسام التعاون', icon: '🤝', desc: 'للعمل الجماعي المتميز' },
+    { id: 'b4', name: 'وسام القراءة', icon: '📚', desc: 'للقراءة السليمة المعبرة' },
+    { id: 'b5', name: 'وسام الإعراب', icon: '✍️', desc: 'للإعراب الدقيق' },
+    { id: 'b6', name: 'وسام التحسن', icon: '📈', desc: 'للتقدم الملحوظ' },
+    { id: 'b7', name: 'وسام المشاركة', icon: '🙋‍♀️', desc: 'للمشاركة الفاعلة' },
+    { id: 'b8', name: 'وسام إنجاز الواجب', icon: '✅', desc: 'للإلتزام بالواجبات' }
+  ];
+
+  function createInitialState() {
+    return {
+      activeModule: 'dragon',
+      activeClass: 'الخامس أ',
+      classes: ['الخامس أ', 'الخامس ب', 'السادس أ'],
+      groups: structuredClone(DEFAULT_GROUPS),
+      students: structuredClone(DEFAULT_STUDENTS),
+      pointsLedger: [],
+      lessonPlan: {
+        title: 'الجملة الاسمية: المبتدأ والخبر',
+        items: [
+          { id: 'lp1', category: 'الأهداف', text: 'أن تميّز الطالبة ركني الجملة الاسمية', status: 'completed' },
+          { id: 'lp2', category: 'المفاهيم', text: 'المبتدأ مرفوع والخبر مرفوع يتمّ المعنى', status: 'pending' },
+          { id: 'lp3', category: 'المهارات', text: 'إعراب المبتدأ والخبر المفرد إعراباً تاماً', status: 'pending' },
+          { id: 'lp4', category: 'الأنشطة', text: 'نشاط البطاقات المبعثرة بين المجموعات', status: 'pending' },
+          { id: 'lp5', category: 'التقويم', text: 'بطاقة خروج: 3 جمل اسمية للضبط والإعراب', status: 'pending' },
+          { id: 'lp6', category: 'الواجبات', text: 'حل تمرين (2) صفحة 34 في الدفتر', status: 'pending' }
+        ]
+      },
+      homeworkList: [
+        { id: 'hw1', title: 'إعراب 5 جمل اسمية', dueDate: '2026-12-13', className: 'الخامس أ', submissions: { s1: true, s2: true, s3: true, s4: false, s5: true, s6: true, s7: true, s8: false } },
+        { id: 'hw2', title: 'تصنيف الهمزات المتوسطة', dueDate: '2026-12-14', className: 'الخامس أ', submissions: { s1: true, s2: true, s3: false, s4: false, s5: true, s6: true, s7: true, s8: false } }
+      ],
+      exitTickets: [
+        {
+          id: 'et1',
+          title: 'بطاقة خروج: المبتدأ والخبر',
+          skill: 'تحديد وضبط الخبر المرفوع',
+          type: 'اختيار من متعدد',
+          question: 'ما إعراب كلمة (مشرقةٌ) في جملة: الشمسُ مشرقةٌ؟',
+          options: ['خبر مرفوع وعلامة رفعه الضمة', 'مبتدأ مرفوع وعلامة رفعه الضمة', 'فاعل مرفوع وعلامة رفعه الضمة'],
+          correctIndex: 0,
+          responses: [
+            { studentId: 's1', studentName: 'شمس العلي', selectedIndex: 0, isCorrect: true },
+            { studentId: 's2', studentName: 'أريج منصور', selectedIndex: 0, isCorrect: true },
+            { studentId: 's4', studentName: 'جود خليل', selectedIndex: 1, isCorrect: false },
+            { studentId: 's8', studentName: 'رند عودة', selectedIndex: 1, isCorrect: false }
+          ]
+        }
+      ],
+      badgesCatalog: structuredClone(DEFAULT_BADGES),
+      parentComms: [],
+      libraryItems: [
+        { id: 'lib1', title: 'عرض بوربوينت: المبتدأ والخبر', type: 'عرض PowerPoint', subject: 'اللغة العربية', grade: 'الخامس', section: 'الخامس أ', lesson: 'الجملة الاسمية', note: 'شرائح تفاعلية مع أمثلة مصورة' },
+        { id: 'lib2', title: 'ورقة عمل علاجية: التمييز بين المبتدأ والخبر', type: 'ورقة عمل', subject: 'اللغة العربية', grade: 'الخامس', section: 'الخامس أ', lesson: 'الجملة الاسمية', note: 'مناسبة للمستوى الأساسي' },
+        { id: 'lib3', title: 'لعبة غرفة الهروب: نُحُو 3000', type: 'لعبة تعليمية', subject: 'اللغة العربية', grade: 'الخامس', section: 'الكل', lesson: 'مراجعة النحو', note: '4 محطات للمجموعات' }
+      ],
+      dailyReportsArchive: [],
+      auditLogs: [{ id: 'a1', text: 'تهيئة النظام وقاعدة البيانات', time: new Date().toLocaleTimeString('ar-JO') }],
+      traffic: { state: 'green', autoLinked: false, greenText: 'هدوء والتزام', yellowText: 'تنبيه للانتباه', redText: 'توقف واستعد للهدوء' },
+      dragon: {
+        sensitivity: 45,
+        micGain: 1.6,
+        durationSec: 2,
+        stage: 'sleeping',
+        segments: {
+          sleeping: { start: 0.0, end: 2.7 },
+          waking: { start: 2.7, end: 3.9 },
+          angry: { start: 3.9, end: 4.9 },
+          fire: { start: 4.9, end: 8.2 },
+          calming: { start: 0.0, end: 2.7 }
+        }
+      },
+      seatingConfig: { cols: 4, rows: 3 },
+      pickerExcludedIds: [],
+      settings: { keepServicesOnHide: true, soundEffects: true }
+    };
+  }
+
+  let db = loadDB();
+  function loadDB() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const merged = { ...createInitialState(), ...parsed };
+        if (merged.activeModule === 'camera') merged.activeModule = 'dragon';
+        return merged;
+      }
+    } catch (e) {}
+    return createInitialState();
+  }
+
+  function saveDB() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    } catch (e) {}
+  }
+
+  function addAudit(text) {
+    db.auditLogs.unshift({ id: 'log_' + Date.now(), text, time: new Date().toLocaleTimeString('ar-JO') });
+    if (db.auditLogs.length > 80) db.auditLogs.length = 80;
+    saveDB();
+  }
+
+  const DOCK_MODULES = [
+    { id: 'dragon', label: 'التنين', icon: 'flame' },
+    { id: 'voice', label: 'المساعد الصوتي', icon: 'mic' },
+    { id: 'points', label: 'النقاط', icon: 'trophy' },
+    { id: 'groups', label: 'المجموعات', icon: 'users' },
+    { id: 'students', label: 'الطالبات', icon: 'graduation-cap' },
+    { id: 'homework', label: 'الواجبات', icon: 'book-open-check' },
+    { id: 'lesson', label: 'الخطة', icon: 'list-checks' },
+    { id: 'timer', label: 'المؤقت', icon: 'timer' },
+    { id: 'whiteboard', label: 'السبورة', icon: 'pen-tool' },
+    { id: 'games', label: 'الألعاب', icon: 'gamepad-2' },
+    { id: 'reports', label: 'التقارير', icon: 'bar-chart-3' },
+    { id: 'library', label: 'المكتبة', icon: 'folder-open' },
+    { id: 'settings', label: 'الإعدادات', icon: 'settings' }
+  ];
+
+  let timerSeconds = 45 * 60;
+  let timerTotal = 45 * 60;
+  let timerRunning = false;
+  let timerInterval = null;
+  let timerModeLabel = 'مؤقت الحصة الكلي';
+
+  const DEFAULT_DRAGON_VIDEO = "./assets/dragon.mp4";
+  let audioCtx = null;
+  let micStream = null;
+  let micAnalyser = null;
+  let micAnimId = null;
+  let micActive = false;
+  let currentDbLevel = 12;
+  let smoothedDbLevel = 12;
+  let activeDragonVideoUrl = DEFAULT_DRAGON_VIDEO;
+  let dragonCustomUploaded = false;
+  let dragonHoldTimer = null;
+  let pendingStageCandidate = null;
+  let pendingStageSince = 0;
+
+  let wbState = { tool: 'pen', color: '#38bdf8', size: 4, drawing: false, startX: 0, startY: 0, history: [], redoStack: [] };
+  let wheelAngle = 0;
+  let wheelSpinning = false;
+  let chartInstance = null;
+
+  function isAndroidNative() {
+    return typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge !== null;
+  }
+
+  function triggerNativeOrBlobDownload(blob, filename, mimeType) {
+    if (isAndroidNative() && typeof window.AndroidBridge.saveFile === 'function') {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        try {
+          const dataUrl = String(reader.result || '');
+          const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+          window.AndroidBridge.saveFile(base64, filename, mimeType || blob.type || 'application/octet-stream');
+        } catch (err) {
+          toast('تعذر حفظ الملف على الجهاز', 'warn');
+        }
+      };
+      reader.readAsDataURL(blob);
+      return;
+    }
+    const a = document.createElement('a');
+    const objUrl = URL.createObjectURL(blob);
+    a.href = objUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 2500);
+  }
+
+  window._receiveNativeVoiceText = (text) => {
+    const label = document.getElementById('globalVoiceLabel');
+    if (label) label.textContent = 'أمر صوتي (أردني / فصحى)';
+    if (!text) return;
+    const input = document.getElementById('voiceTextInput');
+    if (input) input.value = text;
+    executeVoiceCommand(text);
+  };
+
+  window._notifyNativeVoiceCancelled = () => {
+    const label = document.getElementById('globalVoiceLabel');
+    if (label) label.textContent = 'أمر صوتي (أردني / فصحى)';
+  };
+
+  function updateOnlineBadge() {
+    const badge = document.getElementById('onlineBadge');
+    if (!badge) return;
+    if (navigator.onLine) {
+      badge.textContent = 'متصل';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold';
+    } else {
+      badge.textContent = 'بدون إنترنت';
+      badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold';
+    }
+  }
+
+  function toast(msg, type = 'info') {
+    const colors = {
+      info: 'bg-slate-800 border-sky-500/50 text-sky-100',
+      success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-100',
+      warn: 'bg-amber-950/90 border-amber-500/60 text-amber-100',
+      error: 'bg-rose-950/90 border-rose-500/60 text-rose-100'
+    };
+    const el = document.createElement('div');
+    el.className = `px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold ${colors[type] || colors.info}`;
+    el.textContent = msg;
+    document.getElementById('toastContainer').appendChild(el);
+    setTimeout(() => el.remove(), 3500);
+  }
+
+  function speakArabic(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ar-JO';
+      u.rate = 1;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function playBeep(freq = 660, duration = 0.18) {
+    if (!db.settings.soundEffects) return;
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function openModal(title, html, footerHtml = '') {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = html;
+    document.getElementById('modalFooter').innerHTML = footerHtml;
+    const modal = document.getElementById('appModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function closeModal() {
+    const modal = document.getElementById('appModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  function classStudents() {
+    return db.students.filter(s => s.className === db.activeClass);
+  }
+
+  function fmtTime(sec) {
+    const m = Math.floor(Math.max(0, sec) / 60);
+    const s = Math.max(0, sec) % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function updateMiniBadges() {
+    document.getElementById('miniTimerText').textContent = fmtTime(timerSeconds);
+    const dot = document.getElementById('miniTrafficDot');
+    const txt = document.getElementById('miniTrafficText');
+    if (db.traffic.state === 'green') {
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+      txt.textContent = db.traffic.greenText;
+    } else if (db.traffic.state === 'yellow') {
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+      txt.textContent = db.traffic.yellowText;
+    } else {
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping';
+      txt.textContent = db.traffic.redText;
+    }
+  }
+
+  function awardPoints(targetType, targetId, delta, reason = 'مشاركة صفية') {
+    let targetName = '';
+    if (targetType === 'student') {
+      const st = db.students.find(s => s.id === targetId);
+      if (!st) return;
+      st.points += delta;
+      if (delta > 0) st.participation += 1;
+      targetName = st.name;
+    } else {
+      const gp = db.groups.find(g => g.id === targetId);
+      if (!gp) return;
+      gp.points += delta;
+      targetName = gp.name;
+    }
+    const entry = {
+      id: 'pt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      targetType, targetId, targetName, delta, reason,
+      time: new Date().toLocaleTimeString('ar-JO'),
+      reverted: false
+    };
+    db.pointsLedger.unshift(entry);
+    addAudit(`${delta > 0 ? '+' : ''}${delta} نقطة لـ ${targetName} (${reason})`);
+    playBeep(delta > 0 ? 780 : 320, 0.14);
+    toast(`${delta > 0 ? 'تمت إضافة' : 'تم خصم'} ${Math.abs(delta)} نقطة ${delta > 0 ? 'لـ' : 'من'} ${targetName}`, delta > 0 ? 'success' : 'warn');
+    saveDB();
+    renderActiveModule();
+  }
+
+  function revertPointEntry(entryId) {
+    const entry = db.pointsLedger.find(e => e.id === entryId);
+    if (!entry || entry.reverted) return;
+    if (entry.targetType === 'student') {
+      const st = db.students.find(s => s.id === entry.targetId);
+      if (st) st.points -= entry.delta;
+    } else {
+      const gp = db.groups.find(g => g.id === entry.targetId);
+      if (gp) gp.points -= entry.delta;
+    }
+    entry.reverted = true;
+    addAudit(`تراجع عن عملية نقاط: ${entry.targetName} (${entry.delta})`);
+    toast(`تم التراجع عن العملية لـ ${entry.targetName}`, 'info');
+    saveDB();
+    renderActiveModule();
+  }
+
+  function executeVoiceCommand(rawText) {
+    const text = (rawText || '').trim();
+    if (!text) return;
+    const fb = document.getElementById('voiceFeedback');
+    fb.textContent = `الأمر: "${text}"`;
+    fb.classList.remove('hidden');
+
+    if (text.includes('خريطة المقاعد') || text.includes('المقاعد')) { switchModule('seating'); toast('تم فتح خريطة المقاعد'); return; }
+    if (text.includes('واجبات')) { switchModule('homework'); toast('تم فتح مدير الواجبات'); return; }
+    if (text.includes('تقرير نهاية اليوم') || text.includes('التقرير')) { switchModule('reports'); toast('تم فتح التقارير'); return; }
+    if (text.includes('المبتدأ والخبر') || text.includes('اختبريني') || text.includes('النحو')) { switchModule('arabic'); toast('تم فتح مختبر النحو'); return; }
+    if (text.includes('نشاط علاجي') || text.includes('نشاطاً علاجياً') || text.includes('الفجوات')) { switchModule('exitticket'); toast('تم فتح كاشف الفجوات والأنشطة العلاجية'); return; }
+    if (text.includes('اعرض النتائج') || text.includes('النتائج')) { switchModule('points'); return; }
+    if (text.includes('أعلن الفائز') || text.includes('الفائز')) { switchModule('points'); setTimeout(() => showPodiumModal(), 150); return; }
+
+    const clsMatch = db.classes.find(c => text.includes(c) || (text.includes('خامس باء') && c === 'الخامس ب') || (text.includes('خامس الف') && c === 'الخامس أ'));
+    if (clsMatch) {
+      db.activeClass = clsMatch;
+      document.getElementById('activeClassSelect').value = clsMatch;
+      saveDB();
+      toast(`تم فتح حصة ${clsMatch}`, 'success');
+      renderActiveModule();
+      return;
+    }
+
+    if (text.includes('اختار طالبة') || text.includes('اختر طالبة') || text.includes('طالبة عشوائي')) {
+      switchModule('picker');
+      setTimeout(() => pickRandomStudent(1), 120);
+      return;
+    }
+
+    if (text.includes('أوقفي المؤقت') || text.includes('اوقف المؤقت') || text.includes('وقف المؤقت')) {
+      pauseTimer();
+      toast('تم إيقاف المؤقت');
+      return;
+    }
+    if (text.includes('كم بقي من الحصة') || text.includes('قديش ضايل')) {
+      const msg = `المتبقي من ${timerModeLabel}: ${Math.floor(timerSeconds / 60)} دقيقة و${timerSeconds % 60} ثانية`;
+      toast(msg, 'info');
+      speakArabic(msg);
+      return;
+    }
+    if (text.includes('مؤقت المجموعات')) {
+      startTimerPreset(5, 'مؤقت المجموعات');
+      switchModule('timer');
+      return;
+    }
+    if (text.includes('مؤقت') || text.includes('دقائق') || text.includes('دقيقة')) {
+      let mins = 5;
+      if (text.includes('عشر') || text.includes('10')) mins = 10;
+      else if (text.includes('دقيقتين') || text.includes('2')) mins = 2;
+      else if (text.includes('دقيقة') || text.includes('1')) mins = 1;
+      else {
+        const numMatch = text.match(/\d+/);
+        if (numMatch) mins = parseInt(numMatch[0], 10);
+      }
+      startTimerPreset(mins, 'مؤقت صوتي');
+      switchModule('timer');
+      return;
+    }
+
+    if (text.includes('أنجزت هذه النقطة') || text.includes('انتهينا من هذا الهدف')) {
+      const pending = db.lessonPlan.items.find(i => i.status === 'pending');
+      if (pending) {
+        pending.status = 'completed';
+        saveDB();
+        toast(`تم إنجاز: ${pending.text}`, 'success');
+        renderActiveModule();
+      }
+      return;
+    }
+    if (text.includes('تخط هذه النقطة')) {
+      const pending = db.lessonPlan.items.find(i => i.status === 'pending');
+      if (pending) {
+        pending.status = 'skipped';
+        saveDB();
+        toast(`تم تجاوز العنصر ولن يُعاد التنبيه له`, 'info');
+        renderActiveModule();
+      }
+      return;
+    }
+
+    const isDeduct = text.includes('اخصم') || text.includes('خصم') || text.includes('نقص');
+    let pts = 1;
+    if (text.includes('نقطتين') || text.includes('نقطتان') || text.includes('علامتين') || text.includes('2')) pts = 2;
+    else if (text.includes('ثلاث') || text.includes('3')) pts = 3;
+    else if (text.includes('خمس') || text.includes('5')) pts = 5;
+    if (isDeduct) pts = -pts;
+
+    if (text.includes('المجموعة')) {
+      let grp = null;
+      if (text.includes('الأولى') || text.includes('الاولى') || text.includes('1') || text.includes('الإبداع')) grp = db.groups[0];
+      else if (text.includes('الثانية') || text.includes('التانية') || text.includes('2') || text.includes('التميز')) grp = db.groups[1];
+      else if (text.includes('الثالثة') || text.includes('التالتة') || text.includes('3') || text.includes('النور')) grp = db.groups[2];
+      else if (text.includes('الرابعة') || text.includes('4') || text.includes('الأمل')) grp = db.groups[3];
+      if (grp) {
+        awardPoints('group', grp.id, pts, 'أمر صوتي');
+        return;
+      }
+    }
+
+    if (text.includes('نقط') || text.includes('علام') || isDeduct) {
+      const matches = db.students.filter(s => {
+        const first = s.name.split(' ')[0];
+        return text.includes(s.name) || text.includes(first);
+      });
+      if (matches.length === 1) {
+        awardPoints('student', matches[0].id, pts, 'أمر صوتي');
+        return;
+      } else if (matches.length > 1) {
+        openModal('توضيح الاسم المطلوب', `
+          <p class="text-slate-300">يوجد أكثر من طالبة بهذا الاسم، اختاري الطالبة المقصودة:</p>
+          <div class="grid gap-2 mt-3">
+            ${matches.map(m => `<button onclick="window._confirmVoicePoint('${m.id}', ${pts})" class="p-3 rounded-xl bg-slate-800 hover:bg-sky-600/30 border border-slate-700 text-right font-bold">${m.name} — ${m.className}</button>`).join('')}
+          </div>
+        `);
+        return;
+      }
+    }
+
+    toast(`لم يتم التعرف على أمر مطابق لـ: "${text}". جربي: نقطة لشمس، أعطيني 5 دقائق، اختار طالبة.`, 'warn');
+  }
+
+  window._confirmVoicePoint = (studentId, pts) => {
+    closeModal();
+    awardPoints('student', studentId, pts, 'أمر صوتي مؤكد');
+  };
+
+  function startTimerPreset(mins, label) {
+    clearInterval(timerInterval);
+    timerTotal = mins * 60;
+    timerSeconds = mins * 60;
+    timerModeLabel = label;
+    timerRunning = true;
+    timerInterval = setInterval(() => {
+      if (timerSeconds > 0) {
+        timerSeconds--;
+        updateMiniBadges();
+        const disp = document.getElementById('timerBigDisplay');
+        if (disp) disp.textContent = fmtTime(timerSeconds);
+      } else {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        playBeep(880, 0.5);
+        speakArabic(`انتهى وقت ${timerModeLabel}`);
+        toast(`انتهى وقت ${timerModeLabel}!`, 'warn');
+      }
+    }, 1000);
+    updateMiniBadges();
+    toast(`بدأ ${label} (${mins} دقيقة)`, 'success');
+  }
+
+  function pauseTimer() {
+    clearInterval(timerInterval);
+    timerRunning = false;
+  }
+
+  function resumeTimer() {
+    if (timerRunning || timerSeconds <= 0) return;
+    timerRunning = true;
+    timerInterval = setInterval(() => {
+      if (timerSeconds > 0) {
+        timerSeconds--;
+        updateMiniBadges();
+        const disp = document.getElementById('timerBigDisplay');
+        if (disp) disp.textContent = fmtTime(timerSeconds);
+      } else {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        playBeep(880, 0.5);
+        toast(`انتهى وقت ${timerModeLabel}!`, 'warn');
+      }
+    }, 1000);
+  }
+
+  // IndexedDB persistence for single uploaded dragon video
+  function openDragonIDB() {
+    return new Promise((resolve, reject) => {
+      try {
+        const req = indexedDB.open('ClassMateDragonDB', 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains('videos')) req.result.createObjectStore('videos');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      } catch (e) { reject(e); }
+    });
+  }
+
+  async function loadSavedDragonVideo() {
+    try {
+      const idb = await openDragonIDB();
+      const tx = idb.transaction('videos', 'readonly');
+      const req = tx.objectStore('videos').get('main_dragon');
+      req.onsuccess = () => {
+        if (req.result instanceof Blob) {
+          activeDragonVideoUrl = URL.createObjectURL(req.result);
+          dragonCustomUploaded = true;
+          updateDragonVideoSrc(true);
+          if (db.activeModule === 'dragon') renderActiveModule();
+        }
+      };
+    } catch (e) {}
+  }
+
+  async function saveDragonVideoToIDB(file) {
+    try {
+      const idb = await openDragonIDB();
+      const tx = idb.transaction('videos', 'readwrite');
+      tx.objectStore('videos').put(file, 'main_dragon');
+    } catch (e) {}
+  }
+
+  async function resetDragonVideoToDefault() {
+    try {
+      const idb = await openDragonIDB();
+      const tx = idb.transaction('videos', 'readwrite');
+      tx.objectStore('videos').delete('main_dragon');
+    } catch (e) {}
+    activeDragonVideoUrl = DEFAULT_DRAGON_VIDEO;
+    dragonCustomUploaded = false;
+    updateDragonVideoSrc(true);
+    toast('تمت استعادة فيديو التنين الافتراضي', 'info');
+    renderActiveModule();
+  }
+
+  function getDragonSegments() {
+    return db.dragon.segments || {
+      sleeping: { start: 0.0, end: 2.7 },
+      waking: { start: 2.7, end: 3.9 },
+      angry: { start: 3.9, end: 4.9 },
+      fire: { start: 4.9, end: 8.2 },
+      calming: { start: 0.0, end: 2.7 }
+    };
+  }
+
+  function updateDragonVideoSrc(forceReload = false) {
+    const vidEl = document.getElementById('dragonCustomVideo');
+    if (!vidEl) return;
+    if (forceReload || !vidEl.dataset.loaded) {
+      vidEl.src = activeDragonVideoUrl;
+      vidEl.dataset.loaded = '1';
+      vidEl.muted = true;
+      vidEl.playsInline = true;
+      const seg = getDragonSegments()[db.dragon.stage] || { start: 0, end: 2.7 };
+      vidEl.onloadedmetadata = () => {
+        try {
+          vidEl.currentTime = Math.min(seg.start, Math.max(0, vidEl.duration - 0.2));
+          vidEl.play().catch(() => {});
+        } catch (e) {}
+      };
+      vidEl.ontimeupdate = () => {
+        const s = getDragonSegments()[db.dragon.stage] || { start: 0, end: 2.7 };
+        const maxT = Math.min(s.end, vidEl.duration || s.end);
+        const minT = Math.min(s.start, Math.max(0, maxT - 0.3));
+        if (vidEl.currentTime >= maxT || vidEl.currentTime < minT - 0.15) {
+          vidEl.currentTime = minT;
+        }
+      };
+    }
+  }
+
+  function jumpDragonVideoToStage(stage) {
+    const vidEl = document.getElementById('dragonCustomVideo');
+    if (!vidEl) return;
+    const s = getDragonSegments()[stage] || { start: 0, end: 2.7 };
+    if (vidEl.readyState >= 1) {
+      const target = Math.min(s.start, Math.max(0, (vidEl.duration || 10) - 0.2));
+      vidEl.currentTime = target;
+      vidEl.play().catch(() => {});
+    }
+  }
+
+  function evaluateDragonStage(dbVal) {
+    const sens = db.dragon.sensitivity;
+    let target = 'sleeping';
+    if (dbVal >= sens + 25) target = 'fire';
+    else if (dbVal >= sens + 12) target = 'angry';
+    else if (dbVal >= sens) target = 'waking';
+    else if (db.dragon.stage !== 'sleeping' && dbVal < sens - 8) target = 'calming';
+    else target = 'sleeping';
+
+    const now = Date.now();
+    // Instant escalation on loud noise, brief hold before calming down
+    const rank = { sleeping: 0, calming: 0, waking: 1, angry: 2, fire: 3 };
+    if (target !== db.dragon.stage) {
+      if (rank[target] > rank[db.dragon.stage]) {
+        setDragonStage(target);
+      } else {
+        if (pendingStageCandidate !== target) {
+          pendingStageCandidate = target;
+          pendingStageSince = now;
+        } else if (now - pendingStageSince >= 1100) {
+          setDragonStage(target);
+          pendingStageCandidate = null;
+        }
+      }
+    } else {
+      pendingStageCandidate = null;
+    }
+  }
+
+  function setDragonStage(stage) {
+    if (stage === db.dragon.stage) return;
+    db.dragon.stage = stage;
+    if (db.traffic.autoLinked) {
+      if (stage === 'sleeping' || stage === 'calming') db.traffic.state = 'green';
+      else if (stage === 'waking') db.traffic.state = 'yellow';
+      else db.traffic.state = 'red';
+      updateMiniBadges();
+    }
+    if (stage === 'fire') playBeep(520, 0.35);
+    jumpDragonVideoToStage(stage);
+    updateDragonUI();
+  }
+
+  function updateDragonUI() {
+    const bar = document.getElementById('dragonDbBar');
+    const lbl = document.getElementById('dragonDbLabel');
+    const stBox = document.getElementById('dragonStageCard');
+    const micBadge = document.getElementById('micLiveStatusBadge');
+    if (bar) {
+      bar.style.width = `${Math.min(100, currentDbLevel)}%`;
+      bar.className = `h-full transition-all duration-100 ${currentDbLevel >= db.dragon.sensitivity + 12 ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-rose-600' : currentDbLevel >= db.dragon.sensitivity ? 'bg-gradient-to-r from-emerald-400 to-amber-400' : 'bg-gradient-to-r from-emerald-500 to-sky-400'}`;
+    }
+    if (lbl) lbl.textContent = `${Math.round(currentDbLevel)} dB`;
+    if (micBadge) {
+      micBadge.innerHTML = micActive
+        ? '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span><span>الميكروفون يستمع الآن</span>'
+        : '<span class="w-2 h-2 rounded-full bg-slate-500"></span><span>الميكروفون متوقف</span>';
+      micBadge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${micActive ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-400 border border-slate-700'}`;
+    }
+    if (stBox) {
+      const stages = {
+        sleeping: { emoji: '🐉💤', title: 'تنين نائم — الصف هادئ', glow: 'border-emerald-500/40 shadow-emerald-500/10', badge: 'bg-emerald-500/20 text-emerald-300' },
+        waking: { emoji: '🐲👀', title: 'تنين يستيقظ — انتباه، الصوت يرتفع', glow: 'border-amber-500/60 shadow-amber-500/20', badge: 'bg-amber-500/20 text-amber-300' },
+        angry: { emoji: '😡🐉', title: 'تنين غاضب — نحتاج للهدوء فوراً', glow: 'border-orange-500/70 shadow-orange-500/25', badge: 'bg-orange-500/20 text-orange-300' },
+        fire: { emoji: '🔥🐉🔥', title: 'تنين ينفث النار — ضوضاء مرتفعة!', glow: 'border-rose-500/80 shadow-rose-500/35', badge: 'bg-rose-500/25 text-rose-300 animate-pulse' },
+        calming: { emoji: '🐉🌿', title: 'عودة التنين إلى الهدوء — أحسنتن!', glow: 'border-sky-500/50 shadow-sky-500/20', badge: 'bg-sky-500/20 text-sky-300' }
+      };
+      const info = stages[db.dragon.stage] || stages.sleeping;
+      stBox.className = `rounded-2xl border p-5 text-center bg-slate-900/95 shadow-2xl transition-all duration-300 ${info.glow}`;
+      const pill = document.getElementById('dragonStagePill');
+      if (pill) {
+        pill.className = `inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-extrabold ${info.badge}`;
+        pill.textContent = `${info.emoji} ${info.title}`;
+      }
+      updateDragonVideoSrc(false);
+    }
+    document.querySelectorAll('.dragon-stage-btn').forEach(btn => {
+      const active = btn.dataset.stage === db.dragon.stage;
+      btn.className = `dragon-stage-btn px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-sky-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}`;
+    });
+  }
+
+  async function startMicMonitor() {
+    try {
+      if (micActive) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        toast('المتصفح لا يدعم الوصول إلى الميكروفون في هذا الوضع.', 'error');
+        return;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+      } catch (_) {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const src = audioCtx.createMediaStreamSource(micStream);
+      micAnalyser = audioCtx.createAnalyser();
+      micAnalyser.fftSize = 512;
+      micAnalyser.smoothingTimeConstant = 0.5;
+      src.connect(micAnalyser);
+
+      const timeData = new Uint8Array(micAnalyser.fftSize);
+      const freqData = new Uint8Array(micAnalyser.frequencyBinCount);
+      micActive = true;
+
+      const loop = () => {
+        if (!micAnalyser || !micActive) return;
+        micAnalyser.getByteTimeDomainData(timeData);
+        let sumSq = 0;
+        for (let i = 0; i < timeData.length; i++) {
+          const norm = (timeData[i] - 128) / 128;
+          sumSq += norm * norm;
+        }
+        const rms = Math.sqrt(sumSq / timeData.length);
+        const gain = db.dragon.micGain || 1.6;
+        // Convert RMS (typically 0.005 quiet -> 0.25 loud) into realistic 0..100 scale
+        const rawLevel = Math.min(100, Math.round(Math.pow(rms * gain * 3.4, 0.72) * 100));
+        // Fast attack, smooth release
+        if (rawLevel > smoothedDbLevel) smoothedDbLevel = smoothedDbLevel * 0.45 + rawLevel * 0.55;
+        else smoothedDbLevel = smoothedDbLevel * 0.85 + rawLevel * 0.15;
+        currentDbLevel = Math.round(smoothedDbLevel);
+
+        // Update mini equalizer bars if visible
+        const eq = document.getElementById('micEqBars');
+        if (eq) {
+          micAnalyser.getByteFrequencyData(freqData);
+          const bars = eq.children;
+          for (let b = 0; b < bars.length; b++) {
+            const v = freqData[b * 2] || 0;
+            const h = Math.max(12, Math.min(100, Math.round((v / 255) * 100 * gain)));
+            bars[b].style.height = h + '%';
+          }
+        }
+
+        evaluateDragonStage(currentDbLevel);
+        updateDragonUI();
+        micAnimId = requestAnimationFrame(loop);
+      };
+      loop();
+      updateDragonUI();
+      toast('تم تشغيل الميكروفون بنجاح! جربي التحدث أو التصفيق.', 'success');
+    } catch (e) {
+      micActive = false;
+      updateDragonUI();
+      toast('لم يتم السماح بالميكروفون. فعّلي إذن الميكروفون من شريط العنوان ثم أعيدي المحاولة.', 'warn');
+    }
+  }
+
+  function stopMicMonitor() {
+    micActive = false;
+    if (micAnimId) cancelAnimationFrame(micAnimId);
+    if (micStream) micStream.getTracks().forEach(t => t.stop());
+    if (audioCtx) audioCtx.close().catch(() => {});
+    micStream = null;
+    micAnalyser = null;
+    updateDragonUI();
+    toast('تم إيقاف الميكروفون', 'info');
+  }
+
+  function showPodiumModal() {
+    const sortedGroups = [...db.groups].sort((a, b) => b.points - a.points);
+    const sortedStudents = [...classStudents()].sort((a, b) => b.points - a.points);
+    if (window.confetti) confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+    playBeep(880, 0.25);
+    speakArabic(`ألف مبارك! الفائز بالمركز الأول في ${db.activeClass} هي ${sortedStudents[0]?.name || ''}، وفي المجموعات ${sortedGroups[0]?.name || ''}`);
+    openModal('🏆 منصة التتويج وإعلان الفائز', `
+      <div class="text-center space-y-5">
+        <div class="flex flex-col items-center gap-2">
+          <div class="p-1 rounded-full bg-gradient-to-br from-amber-400 via-sky-400 to-purple-500 shadow-lg">
+            <img src="./assets/chibi-avatar.jpg" alt="المعلمة سندس" class="w-16 h-16 rounded-full object-cover object-top" />
+          </div>
+          <div class="text-3xl">🏆✨🎉</div>
+          <p class="text-[11px] font-bold text-purple-300">المعلمة سندس تفخر بكنّ • معاً .. نصنع فرقاً 💜</p>
+        </div>
+        <h4 class="text-lg font-extrabold text-amber-300">أبطال المجموعات</h4>
+        <div class="grid grid-cols-3 gap-3 items-end pt-2">
+          <div class="p-3 rounded-xl bg-slate-800 border border-slate-600">
+            <div class="text-2xl">🥈</div>
+            <div class="font-bold text-sm mt-1">${sortedGroups[1]?.short || '-'}</div>
+            <div class="text-sky-300 font-extrabold text-lg">${sortedGroups[1]?.points ?? 0}</div>
+          </div>
+          <div class="p-4 rounded-xl bg-gradient-to-b from-amber-500/30 to-slate-800 border-2 border-amber-400">
+            <div class="text-3xl">🥇</div>
+            <div class="font-extrabold text-base mt-1 text-amber-200">${sortedGroups[0]?.short || '-'}</div>
+            <div class="text-amber-300 font-extrabold text-2xl">${sortedGroups[0]?.points ?? 0}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-800 border border-amber-800/60">
+            <div class="text-2xl">🥉</div>
+            <div class="font-bold text-sm mt-1">${sortedGroups[2]?.short || '-'}</div>
+            <div class="text-emerald-300 font-extrabold text-lg">${sortedGroups[2]?.points ?? 0}</div>
+          </div>
+        </div>
+        <div class="pt-3 border-t border-slate-700">
+          <h4 class="text-sm font-bold text-sky-300 mb-2">أوائل الطالبات في ${db.activeClass}</h4>
+          <div class="flex flex-wrap justify-center gap-2">
+            ${sortedStudents.slice(0, 3).map((s, idx) => `<span class="px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-bold">${['🥇', '🥈', '🥉'][idx]} ${s.name} (${s.points} نقطة)</span>`).join('')}
+          </div>
+        </div>
+      </div>
+    `);
+  }
+
+  function pickRandomStudent(count = 1) {
+    const pool = classStudents().filter(s => !db.pickerExcludedIds.includes(s.id));
+    if (pool.length === 0) {
+      toast('تم اختيار جميع الطالبات! اضغطي إعادة ضبط للاختيار مجدداً.', 'warn');
+      return;
+    }
+    const chosen = [];
+    const copy = [...pool];
+    for (let i = 0; i < Math.min(count, copy.length); i++) {
+      copy.sort((a, b) => a.participation - b.participation + (Math.random() - 0.5) * 3);
+      const pick = copy.shift();
+      chosen.push(pick);
+      db.pickerExcludedIds.push(pick.id);
+      pick.participation += 1;
+    }
+    saveDB();
+    playBeep(740, 0.2);
+    if (window.confetti) confetti({ particleCount: 45, spread: 50 });
+    const names = chosen.map(c => c.name).join(' ، ');
+    speakArabic(`تم اختيار ${names}`);
+    openModal('🎯 الطالبة المختارة', `
+      <div class="text-center py-4 space-y-3">
+        <div class="text-5xl">🌟</div>
+        <div class="text-2xl font-extrabold text-sky-300">${names}</div>
+        <p class="text-xs text-slate-400">تم تسجيل فرصة المشاركة تلقائياً لضمان العدالة بين الطالبات</p>
+        <div class="flex justify-center gap-2 pt-2">
+          ${chosen.map(c => `<button onclick="window._quickPoint('${c.id}', 1)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">+1 نقطة لـ ${c.name.split(' ')[0]}</button>`).join('')}
+        </div>
+      </div>
+    `);
+    renderActiveModule();
+  }
+  window._quickPoint = (id, delta) => { closeModal(); awardPoints('student', id, delta, 'مشاركة اختيار عشوائي'); };
+
+  function switchModule(modId) {
+    db.activeModule = modId;
+    saveDB();
+    renderDock();
+    renderActiveModule();
+  }
+
+  function renderDock() {
+    const container = document.getElementById('dockItems');
+    container.innerHTML = DOCK_MODULES.map(m => `
+      <button data-mod="${m.id}" class="dock-btn flex flex-col items-center justify-center px-2.5 py-1.5 rounded-xl text-[10px] font-bold whitespace-nowrap ${db.activeModule === m.id ? 'active' : 'text-slate-300 hover:bg-slate-800'}" title="${m.label}">
+        <i data-lucide="${m.icon}" class="w-4 h-4 mb-0.5"></i>
+        <span>${m.label}</span>
+      </button>
+    `).join('');
+    container.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => switchModule(btn.dataset.mod));
+    });
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function renderActiveModule() {
+    const main = document.getElementById('mainWorkspace');
+    const mod = db.activeModule;
+    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+
+    if (mod === 'dragon') renderDragonModule(main);
+    else if (mod === 'voice') renderVoiceModule(main);
+    else if (mod === 'points') renderPointsModule(main);
+    else if (mod === 'groups') renderGroupsModule(main);
+    else if (mod === 'students') renderStudentsModule(main);
+    else if (mod === 'homework') renderHomeworkModule(main);
+    else if (mod === 'lesson') renderLessonModule(main);
+    else if (mod === 'timer') renderTimerModule(main);
+    else if (mod === 'whiteboard') renderWhiteboardModule(main);
+    else if (mod === 'games') renderGamesModule(main);
+    else if (mod === 'reports') renderReportsModule(main);
+    else if (mod === 'library') renderLibraryModule(main);
+    else if (mod === 'settings') renderSettingsModule(main);
+    else if (mod === 'traffic') renderTrafficModule(main);
+    else if (mod === 'picker') renderPickerModule(main);
+    else if (mod === 'seating') renderSeatingModule(main);
+    else if (mod === 'stickers') renderStickersModule(main);
+    else if (mod === 'attendance') renderAttendanceModule(main);
+    else if (mod === 'exitticket') renderExitTicketModule(main);
+    else if (mod === 'badges') renderBadgesModule(main);
+    else if (mod === 'arabic') renderArabicLabsModule(main);
+    else if (mod === 'worksheets') renderWorksheetsModule(main);
+    else if (mod === 'parents') renderParentsModule(main);
+
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function renderDragonModule(el) {
+    const segs = getDragonSegments();
+    el.innerHTML = `
+      <div class="grid lg:grid-cols-12 gap-6 items-start">
+        <!-- Main Dragon Video Stage -->
+        <div class="lg:col-span-7 space-y-4">
+          <div id="dragonStageCard" class="rounded-2xl border p-5 text-center bg-slate-900/95 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div id="dragonStagePill" class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-300">
+                🐉💤 تنين نائم — الصف هادئ
+              </div>
+              <div class="flex items-center gap-2">
+                <div id="micLiveStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-800 text-slate-400">
+                  الميكروفون متوقف
+                </div>
+                <button onclick="window._toggleDragonFullscreen()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200" title="عرض ملء الشاشة على السبورة">
+                  <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="relative rounded-2xl overflow-hidden bg-black border border-slate-700/80 shadow-inner">
+              <video id="dragonCustomVideo" poster="./assets/dragon-poster.jpg" class="w-full max-h-[340px] aspect-video object-cover" autoplay loop muted playsinline></video>
+              <!-- Live Equalizer Overlay -->
+              <div id="micEqBars" class="absolute bottom-2 left-3 right-3 h-7 flex items-end justify-center gap-1 pointer-events-none opacity-80">
+                ${Array.from({ length: 20 }).map(() => '<div class="w-1.5 bg-sky-400/80 rounded-full transition-all duration-75" style="height:14%"></div>').join('')}
+              </div>
+            </div>
+
+            <!-- Live dB Meter -->
+            <div class="mt-4">
+              <div class="flex justify-between text-xs text-slate-300 mb-1.5">
+                <span>مستوى الصوت اللحظي داخل الصف</span>
+                <span class="flex items-center gap-2">
+                  <span class="text-[11px] text-slate-400">عتبة التنبيه: ${db.dragon.sensitivity} dB</span>
+                  <span id="dragonDbLabel" class="font-mono font-extrabold text-sky-300">${currentDbLevel} dB</span>
+                </span>
+              </div>
+              <div class="relative w-full h-4 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                <div id="dragonDbBar" class="h-full bg-gradient-to-r from-emerald-500 to-sky-400 transition-all duration-100" style="width:${currentDbLevel}%"></div>
+                <div class="absolute top-0 bottom-0 w-0.5 bg-white/90 shadow" style="left:${db.dragon.sensitivity}%"></div>
+              </div>
+            </div>
+
+            <!-- Mic Controls & Stage Preview Pills -->
+            <div class="flex flex-wrap items-center justify-center gap-2 mt-4">
+              <button id="btnStartMic" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white text-xs font-extrabold flex items-center gap-2 shadow-lg">
+                <i data-lucide="mic" class="w-4 h-4"></i>تشغيل مراقب الصوت
+              </button>
+              <button id="btnStopMic" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">إيقاف</button>
+            </div>
+
+            <div class="flex flex-wrap justify-center gap-1.5 mt-4 pt-3 border-t border-slate-800">
+              ${[
+                ['sleeping', '💤 نائم'],
+                ['waking', '👀 يستيقظ'],
+                ['angry', '😠 غاضب'],
+                ['fire', '🔥 ينفث النار'],
+                ['calming', '🌿 يهدأ']
+              ].map(([k, lbl]) => `<button data-stage="${k}" onclick="window._testDragonStage('${k}')" class="dragon-stage-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300">${lbl}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Single Video Upload & Audio Calibration Panel -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="glass rounded-2xl p-4 flex items-center gap-3.5 border border-purple-400/25 bg-gradient-to-l from-purple-900/35 via-slate-900/70 to-sky-900/25">
+            <button type="button" onclick="window._showChibiModal()" class="shrink-0 p-[2px] rounded-2xl bg-gradient-to-br from-sky-400 via-purple-400 to-fuchsia-400 shadow-lg hover:scale-105 transition" title="عرض التشيبي بحجم كامل">
+              <img src="./assets/chibi.jpg" alt="تشيبي المعلمة سندس" class="w-16 h-24 object-cover object-top rounded-[14px] bg-[#d8c7f7]" />
+            </button>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-extrabold text-sm text-white">المعلمة سندس 💜</h3>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-200 font-bold">صف ${db.activeClass}</span>
+              </div>
+              <p class="text-[11px] text-purple-200/90 font-semibold">معاً .. نصنع فرقاً ✨</p>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                <button type="button" onclick="window._quickPickFromCard()" class="px-2.5 py-1 rounded-lg bg-sky-600/80 hover:bg-sky-500 text-white text-[11px] font-bold">🎯 اختيار طالبة</button>
+                <button type="button" onclick="window._quickPodiumFromCard()" class="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/40 text-amber-200 border border-amber-400/30 text-[11px] font-bold">🏆 المنصة</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-extrabold text-sm text-sky-300 flex items-center gap-2">
+                <i data-lucide="film" class="w-4 h-4"></i>فيديو التنين الموحد (رفع مرة واحدة)
+              </h3>
+              <span class="text-[11px] px-2 py-0.5 rounded-full ${dragonCustomUploaded ? 'bg-emerald-500/20 text-emerald-300' : 'bg-sky-500/20 text-sky-300'} font-bold">
+                ${dragonCustomUploaded ? 'فيديو مخصص محفوظ ✓' : 'الفيديو الاحترافي مدمج ✓'}
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">ارفعي فيديو واحد فقط يجمع مراحل التنين؛ وسيقوم النظام بتشغيل كل مقطع تلقائياً حسب مستوى الصوت في الصف وحفظه في المتصفح.</p>
+            <div class="flex flex-wrap gap-2">
+              <label class="flex-1 text-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:opacity-95 text-white text-xs font-extrabold cursor-pointer shadow">
+                رفع فيديو التنين (مرة واحدة)
+                <input type="file" accept="video/*" class="hidden" onchange="window._uploadSingleDragonVid(this)" />
+              </label>
+              ${dragonCustomUploaded ? `<button onclick="window._resetDragonVid()" class="px-3 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold">استعادة الافتراضي</button>` : ''}
+            </div>
+          </div>
+
+          <div class="glass rounded-2xl p-5 space-y-4">
+            <h3 class="font-extrabold text-sm text-amber-300 flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4"></i>معايرة الصوت والحساسية
+            </h3>
+            <div>
+              <label class="text-xs text-slate-300 flex justify-between mb-1"><span>عتبة استيقاظ التنين (الحساسية)</span><span id="sensValLbl" class="font-bold text-sky-300">${db.dragon.sensitivity} dB</span></label>
+              <input id="dragonSensSlider" type="range" min="15" max="85" value="${db.dragon.sensitivity}" class="w-full accent-sky-500" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300 flex justify-between mb-1"><span>تضخيم حساسية الميكروفون (Gain)</span><span id="gainValLbl" class="font-bold text-emerald-300">${(db.dragon.micGain || 1.6).toFixed(1)}x</span></label>
+              <input id="dragonGainSlider" type="range" min="0.5" max="4.0" step="0.1" value="${db.dragon.micGain || 1.6}" class="w-full accent-emerald-500" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-300 flex justify-between mb-1"><span>شريط اختبار الصوت يدوياً (دون ميكروفون)</span><span id="simDbVal" class="font-bold text-rose-300">${currentDbLevel} dB</span></label>
+              <input id="dragonSimSlider" type="range" min="0" max="100" value="${currentDbLevel}" class="w-full accent-rose-500" />
+            </div>
+            <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer pt-1">
+              <input id="linkTrafficChk" type="checkbox" ${db.traffic.autoLinked ? 'checked' : ''} class="accent-sky-500" />
+              ربط إشارة المرور الصفية تلقائياً بحالة التنين
+            </label>
+          </div>
+
+          <details class="glass rounded-2xl p-4 text-xs">
+            <summary class="font-bold text-slate-300 cursor-pointer">ضبط توقيت مراحل الفيديو (بالثواني)</summary>
+            <div class="space-y-2 mt-3">
+              ${[
+                ['sleeping', 'نائم'],
+                ['waking', 'يستيقظ'],
+                ['angry', 'غاضب'],
+                ['fire', 'ينفث النار']
+              ].map(([k, lbl]) => `
+                <div class="grid grid-cols-3 items-center gap-2">
+                  <span class="text-slate-300 font-bold">${lbl}</span>
+                  <input type="number" step="0.1" value="${segs[k]?.start ?? 0}" onchange="window._updateSegTime('${k}','start',this.value)" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center" />
+                  <input type="number" step="0.1" value="${segs[k]?.end ?? 2.5}" onchange="window._updateSegTime('${k}','end',this.value)" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-center" />
+                </div>
+              `).join('')}
+            </div>
+          </details>
+        </div>
+      </div>
+    `;
+    updateDragonVideoSrc(true);
+    updateDragonUI();
+    document.getElementById('btnStartMic').onclick = startMicMonitor;
+    document.getElementById('btnStopMic').onclick = stopMicMonitor;
+    document.getElementById('dragonSensSlider').oninput = (e) => {
+      db.dragon.sensitivity = Number(e.target.value);
+      document.getElementById('sensValLbl').textContent = db.dragon.sensitivity + ' dB';
+      saveDB();
+      updateDragonUI();
+    };
+    document.getElementById('dragonGainSlider').oninput = (e) => {
+      db.dragon.micGain = Number(e.target.value);
+      document.getElementById('gainValLbl').textContent = db.dragon.micGain.toFixed(1) + 'x';
+      saveDB();
+    };
+    document.getElementById('dragonSimSlider').oninput = (e) => {
+      currentDbLevel = Number(e.target.value);
+      document.getElementById('simDbVal').textContent = currentDbLevel + ' dB';
+      evaluateDragonStage(currentDbLevel);
+      updateDragonUI();
+    };
+    document.getElementById('linkTrafficChk').onchange = (e) => {
+      db.traffic.autoLinked = e.target.checked;
+      saveDB();
+      toast(e.target.checked ? 'تم ربط إشارة المرور بالتنين' : 'فُك ربط إشارة المرور');
+    };
+  }
+  window._testDragonStage = (st) => {
+    db.dragon.stage = st;
+    jumpDragonVideoToStage(st);
+    updateDragonUI();
+  };
+  window._uploadSingleDragonVid = async (input) => {
+    const file = input.files?.[0];
+    if (!file) return;
+    activeDragonVideoUrl = URL.createObjectURL(file);
+    dragonCustomUploaded = true;
+    await saveDragonVideoToIDB(file);
+    toast('تم رفع وحفظ فيديو التنين بنجاح!', 'success');
+    renderActiveModule();
+  };
+  window._resetDragonVid = resetDragonVideoToDefault;
+  window._updateSegTime = (stage, key, val) => {
+    if (!db.dragon.segments) db.dragon.segments = getDragonSegments();
+    db.dragon.segments[stage][key] = Math.max(0, Number(val) || 0);
+    saveDB();
+  };
+  window._toggleDragonFullscreen = () => {
+    const card = document.getElementById('dragonStageCard');
+    if (!card) return;
+    if (!document.fullscreenElement) card.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
+  };
+
+  function renderVoiceModule(el) {
+    const examples = [
+      'نقطة لشمس', 'نقطتان لأريج', 'اخصم نقطة من المجموعة الثانية',
+      'اعرض النتائج', 'أعلن الفائز', 'أعطيني خمس دقائق',
+      'ابدئي مؤقت المجموعات', 'كم بقي من الحصة؟', 'اختار طالبة',
+      'افتح حصة خامس باء', 'أعرضي خريطة المقاعد', 'أنجزت هذه النقطة',
+      'تخط هذه النقطة', 'اختبريني في المبتدأ والخبر', 'أعطيني تقرير نهاية اليوم'
+    ];
+    el.innerHTML = `
+      <div class="glass rounded-2xl p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div class="w-14 h-14 rounded-2xl p-[2px] bg-gradient-to-br from-sky-400 to-purple-500 shadow-lg shrink-0">
+              <img src="./assets/chibi-avatar.jpg" alt="مساعد المعلمة سندس" class="w-full h-full object-cover object-top rounded-[14px]" />
+            </div>
+            <div>
+              <h2 class="text-xl font-extrabold text-white">المساعد الصوتي المركزي (فصحى + لهجة أردنية)</h2>
+              <p class="text-xs text-slate-400 mt-1">يتصل مباشرة بجميع الوحدات: النقاط، المؤقت، المقاعد، الخطة، التقارير، ومختبر النحو.</p>
+            </div>
+          </div>
+          <button id="voiceModuleListenBtn" class="px-5 py-3 rounded-2xl bg-gradient-to-r from-sky-500 to-purple-600 text-white font-bold text-sm flex items-center gap-2 shadow-lg">
+            <i data-lucide="mic" class="w-5 h-5"></i>ابدئي التحدث الآن
+          </button>
+        </div>
+        <div class="bg-slate-900/70 rounded-xl p-4 border border-slate-800">
+          <div class="text-xs font-bold text-sky-300 mb-3">أمثلة أوامر جاهزة (اضغطي لتنفيذها فوراً):</div>
+          <div class="flex flex-wrap gap-2">
+            ${examples.map(ex => `<button onclick="window._runExampleCmd('${ex}')" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-sky-600/40 border border-slate-700 text-xs text-slate-200 transition">${ex}</button>`).join('')}
+          </div>
+        </div>
+        <div class="bg-slate-900/70 rounded-xl p-4 border border-slate-800">
+          <div class="text-xs font-bold text-slate-300 mb-2">سجل العمليات الأخيرة:</div>
+          <ul class="space-y-1 text-xs text-slate-400 max-h-48 overflow-y-auto">
+            ${db.auditLogs.slice(0, 12).map(l => `<li>• <span class="text-slate-500">[${l.time}]</span> ${l.text}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    `;
+    document.getElementById('voiceModuleListenBtn').onclick = triggerSpeechRecognition;
+  }
+  window._runExampleCmd = (cmd) => executeVoiceCommand(cmd);
+
+  function renderPointsModule(el) {
+    const students = classStudents().sort((a, b) => b.points - a.points);
+    const groups = [...db.groups].sort((a, b) => b.points - a.points);
+    el.innerHTML = `
+      <div class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-xl font-extrabold text-white">نظام النقاط الذكية (${db.activeClass})</h2>
+          <button onclick="window._showPodium()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white text-xs font-extrabold flex items-center gap-2 shadow">
+            <i data-lucide="award" class="w-4 h-4"></i>منصة التتويج وإعلان الفائز
+          </button>
+        </div>
+
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          ${groups.map(g => `
+            <div class="glass rounded-2xl p-4 border-t-4" style="border-top-color:${g.color}">
+              <div class="flex justify-between items-start">
+                <div class="font-bold text-sm text-white">${g.name}</div>
+                <span class="text-2xl font-extrabold" style="color:${g.color}">${g.points}</span>
+              </div>
+              <div class="flex gap-1.5 mt-3">
+                <button onclick="window._award('group','${g.id}',1)" class="flex-1 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-xs font-bold">+1</button>
+                <button onclick="window._award('group','${g.id}',2)" class="flex-1 py-1.5 rounded-lg bg-sky-600/80 hover:bg-sky-500 text-xs font-bold">+2</button>
+                <button onclick="window._award('group','${g.id}',-1)" class="flex-1 py-1.5 rounded-lg bg-rose-600/70 hover:bg-rose-500 text-xs font-bold">-1</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 glass rounded-2xl p-4">
+            <h3 class="font-bold text-sm text-sky-300 mb-3">نقاط الطالبات</h3>
+            <div class="grid sm:grid-cols-2 gap-2.5">
+              ${students.map(s => `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/70 border border-slate-700">
+                  <div>
+                    <div class="font-bold text-sm text-white">${s.name}</div>
+                    <div class="text-[11px] text-slate-400">النقاط: <span class="text-sky-300 font-bold">${s.points}</span> • المشاركة: ${s.participation}</div>
+                  </div>
+                  <div class="flex gap-1">
+                    <button onclick="window._award('student','${s.id}',1)" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">+1</button>
+                    <button onclick="window._award('student','${s.id}',2)" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold">+2</button>
+                    <button onclick="window._award('student','${s.id}',-1)" class="px-2.5 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-xs font-bold">-1</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="glass rounded-2xl p-4">
+            <h3 class="font-bold text-sm text-amber-300 mb-3">سجل النقاط (قابل للتراجع)</h3>
+            <div class="space-y-2 max-h-96 overflow-y-auto">
+              ${db.pointsLedger.length === 0 ? '<p class="text-xs text-slate-500">لا توجد عمليات بعد</p>' : db.pointsLedger.map(e => `
+                <div class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700 flex items-center justify-between gap-2 text-xs ${e.reverted ? 'opacity-45 line-through' : ''}">
+                  <div>
+                    <div class="font-bold text-slate-100">${e.targetName} (${e.delta > 0 ? '+' : ''}${e.delta})</div>
+                    <div class="text-[11px] text-slate-400">${e.reason} • ${e.time}</div>
+                  </div>
+                  ${e.reverted ? '<span class="text-[10px] text-slate-400">تم التراجع</span>' : `<button onclick="window._revertPt('${e.id}')" class="px-2 py-1 rounded bg-slate-700 hover:bg-rose-600 text-[11px]">تراجع</button>`}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  window._award = (t, id, d) => awardPoints(t, id, d, 'منح يدوي');
+  window._revertPt = (id) => revertPointEntry(id);
+  window._showPodium = showPodiumModal;
+
+  function renderGroupsModule(el) {
+    el.innerHTML = `
+      <div class="space-y-4">
+        <h2 class="text-xl font-extrabold text-white">إدارة المجموعات</h2>
+        <div class="grid sm:grid-cols-2 gap-4">
+          ${db.groups.map(g => {
+            const members = classStudents().filter(s => s.groupId === g.id);
+            return `
+              <div class="glass rounded-2xl p-4 border-r-4" style="border-right-color:${g.color}">
+                <div class="flex justify-between items-center mb-3">
+                  <h3 class="font-bold text-base text-white">${g.name}</h3>
+                  <span class="px-3 py-1 rounded-full bg-slate-800 text-xs font-bold" style="color:${g.color}">${g.points} نقطة</span>
+                </div>
+                <div class="space-y-1.5">
+                  ${members.length ? members.map(m => `<div class="flex justify-between text-xs p-2 rounded-lg bg-slate-800/60"><span>${m.name}</span><span class="text-sky-300">${m.points} نقطة</span></div>`).join('') : '<p class="text-xs text-slate-500">لا توجد طالبات في هذه المجموعة لهذه الشعبة</p>'}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderStudentsModule(el) {
+    const students = classStudents();
+    el.innerHTML = `
+      <div class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-xl font-extrabold text-white">ملفات الطالبات — ${db.activeClass}</h2>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="window._addStudentModal()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">+ إضافة طالبة</button>
+            <label class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+              استيراد من Excel (CSV)
+              <input type="file" accept=".csv" class="hidden" onchange="window._importStudentsCSV(this)" />
+            </label>
+            <button onclick="window._exportStudentsCSV()" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">تصدير إلى Excel (CSV)</button>
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${students.map(s => `
+            <div class="glass rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-full bg-slate-800 border border-slate-600 overflow-hidden flex items-center justify-center text-lg font-bold text-sky-300">
+                  ${s.photo ? `<img src="${s.photo}" class="w-full h-full object-cover" />` : s.name[0]}
+                </div>
+                <div class="flex-1">
+                  <div class="font-bold text-sm text-white">${s.name}</div>
+                  <div class="text-[11px] text-slate-400">المقعد ${s.seat} • المستوى: <span class="text-amber-300">${s.level}</span></div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${s.hwMissed >= 3 ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'}">${s.attendance}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+                <div class="bg-slate-800/80 rounded-lg p-1.5"><div class="text-slate-400">النقاط</div><div class="font-bold text-sky-300">${s.points}</div></div>
+                <div class="bg-slate-800/80 rounded-lg p-1.5"><div class="text-slate-400">التقييم</div><div class="font-bold text-emerald-300">${s.evalScore}%</div></div>
+                <div class="bg-slate-800/80 rounded-lg p-1.5"><div class="text-slate-400">الأوسمة</div><div class="font-bold text-amber-300">${s.badges.length}</div></div>
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button onclick="window._openStudentProfile('${s.id}')" class="flex-1 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">الملف الكامل والملاحظات</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  window._openStudentProfile = (id) => {
+    const s = db.students.find(x => x.id === id);
+    if (!s) return;
+    openModal(`ملف الطالبة: ${s.name}`, `
+      <div class="space-y-3">
+        <div class="grid sm:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-800">الصف: <b>${s.className}</b> | المقعد: <b>${s.seat}</b></div>
+          <div class="p-3 rounded-xl bg-slate-800">النقاط: <b>${s.points}</b> | التقييم: <b>${s.evalScore}%</b></div>
+        </div>
+        <div class="flex items-center gap-3">
+          <label class="text-xs text-slate-300">مستوى التفريد الحالي:</label>
+          <select onchange="window._updateStudentLevel('${s.id}', this.value)" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs">
+            ${['أساسي', 'متوسط', 'متقدم'].map(lv => `<option value="${lv}" ${s.level === lv ? 'selected' : ''}>${lv}</option>`).join('')}
+          </select>
+          <label class="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold cursor-pointer">
+            صورة مصرح بها
+            <input type="file" accept="image/*" class="hidden" onchange="window._uploadStudentPhoto('${s.id}', this)" />
+          </label>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-sky-300 mb-1">الأوسمة المكتسبة:</div>
+          <div class="flex flex-wrap gap-1.5">${s.badges.length ? s.badges.map(b => `<span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-200 text-xs">${b.name} (${b.date})</span>`).join('') : '<span class="text-xs text-slate-500">لا توجد أوسمة بعد</span>'}</div>
+        </div>
+        <div>
+          <div class="text-xs font-bold text-sky-300 mb-1">الملاحظات الموضوعية (تعتمد بتأكيد المعلمة):</div>
+          <ul class="space-y-1 text-xs text-slate-300 mb-2">${s.notes.map(n => `<li>• ${n}</li>`).join('') || '<li class="text-slate-500">لا توجد ملاحظات</li>'}</ul>
+          <div class="flex gap-2">
+            <input id="newNoteInp" type="text" placeholder="أضيفي ملاحظة موضوعية..." class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs" />
+            <button onclick="window._addStudentNote('${s.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">اعتماد وحفظ</button>
+          </div>
+        </div>
+      </div>
+    `);
+  };
+  window._updateStudentLevel = (id, lv) => { const s = db.students.find(x => x.id === id); if (s) { s.level = lv; saveDB(); toast('تم تحديث مستوى الطالبة'); renderActiveModule(); } };
+  window._addStudentNote = (id) => {
+    const val = document.getElementById('newNoteInp')?.value.trim();
+    if (!val) return;
+    const s = db.students.find(x => x.id === id);
+    if (s) { s.notes.push(val); saveDB(); toast('تم توثيق الملاحظة', 'success'); window._openStudentProfile(id); }
+  };
+  window._uploadStudentPhoto = (id, inp) => {
+    const file = inp.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = db.students.find(x => x.id === id);
+      if (s) { s.photo = reader.result; saveDB(); toast('تم حفظ الصورة المصرح بها', 'success'); window._openStudentProfile(id); renderActiveModule(); }
+    };
+    reader.readAsDataURL(file);
+  };
+  window._addStudentModal = () => {
+    openModal('إضافة طالبة جديدة', `
+      <div class="space-y-3 text-xs">
+        <input id="nsName" type="text" placeholder="اسم الطالبة الكامل" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2" />
+        <select id="nsGroup" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+          ${db.groups.map(g => `<option value="${g.id}">${g.name}</option>`).join('')}
+        </select>
+        <input id="nsSeat" type="number" placeholder="رقم المقعد" value="${classStudents().length + 1}" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2" />
+        <button onclick="window._saveNewStudent()" class="w-full py-2 rounded-xl bg-sky-600 text-white font-bold">حفظ الطالبة</button>
+      </div>
+    `);
+  };
+  window._saveNewStudent = () => {
+    const name = document.getElementById('nsName')?.value.trim();
+    const groupId = document.getElementById('nsGroup')?.value;
+    const seat = Number(document.getElementById('nsSeat')?.value || 1);
+    if (!name) return;
+    db.students.push({ id: 's_' + Date.now(), name, className: db.activeClass, groupId, seat, points: 0, participation: 0, hwMissed: 0, attendance: 'حاضرة', level: 'متوسط', evalScore: 80, badges: [], notes: [], photo: '' });
+    saveDB(); closeModal(); toast(`تمت إضافة ${name}`, 'success'); renderActiveModule();
+  };
+  window._exportStudentsCSV = () => {
+    const rows = [['الاسم', 'الصف', 'المقعد', 'المجموعة', 'الحضور', 'النقاط', 'التقييم', 'المستوى']];
+    classStudents().forEach(s => {
+      const gp = db.groups.find(g => g.id === s.groupId)?.short || '';
+      rows.push([s.name, s.className, s.seat, gp, s.attendance, s.points, s.evalScore, s.level]);
+    });
+    const csv = '\uFEFF' + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+    triggerNativeOrBlobDownload(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `طالبات_${db.activeClass}.csv`, 'text/csv');
+    toast('تم تصدير كشف الطالبات بصيغة Excel CSV', 'success');
+  };
+  window._importStudentsCSV = (inp) => {
+    const file = inp.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const lines = String(reader.result).split(/\r?\n/).filter(Boolean).slice(1);
+      let added = 0;
+      lines.forEach((line, idx) => {
+        const cols = line.split(',').map(x => x.replace(/^"|"$/g, '').trim());
+        if (cols[0]) {
+          db.students.push({ id: 's_imp_' + Date.now() + idx, name: cols[0], className: cols[1] || db.activeClass, groupId: 'g1', seat: Number(cols[2]) || idx + 1, points: Number(cols[5]) || 0, participation: 0, hwMissed: 0, attendance: cols[4] || 'حاضرة', level: cols[7] || 'متوسط', evalScore: Number(cols[6]) || 80, badges: [], notes: [], photo: '' });
+          added++;
+        }
+      });
+      saveDB(); toast(`تم استيراد ${added} طالبة`, 'success'); renderActiveModule();
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
+  function renderHomeworkModule(el) {
+    const repeated = classStudents().filter(s => s.hwMissed >= 3);
+    el.innerHTML = `
+      <div class="space-y-5">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <h2 class="text-xl font-extrabold text-white">مدير الواجبات — ${db.activeClass}</h2>
+          <button onclick="window._newHwModal()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">+ واجب جديد</button>
+        </div>
+        ${repeated.length ? `
+          <div class="p-4 rounded-2xl bg-rose-950/60 border border-rose-500/50 space-y-2">
+            <div class="font-bold text-sm text-rose-200">⚠️ تنبيه تكرار عدم إنجاز الواجب (3 مرات فأكثر):</div>
+            <div class="flex flex-wrap gap-2">
+              ${repeated.map(s => `<button onclick="window._draftParentHw('${s.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-bold">${s.name} (${s.hwMissed} مرات) — تجهيز رسالة ولي الأمر</button>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+        <div class="space-y-4">
+          ${db.homeworkList.filter(h => h.className === db.activeClass).map(hw => `
+            <div class="glass rounded-2xl p-4 space-y-3">
+              <div class="flex justify-between items-center">
+                <div><h3 class="font-bold text-base text-white">${hw.title}</h3><span class="text-xs text-slate-400">الموعد: ${hw.dueDate}</span></div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${classStudents().map(s => {
+                  const done = !!hw.submissions[s.id];
+                  return `<button onclick="window._toggleHw('${hw.id}','${s.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${done ? 'bg-emerald-600/30 border-emerald-500 text-emerald-200' : 'bg-slate-800 border-slate-600 text-slate-300'}">${done ? '✓' : '○'} ${s.name}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+  window._toggleHw = (hwId, sId) => {
+    const hw = db.homeworkList.find(h => h.id === hwId);
+    const st = db.students.find(s => s.id === sId);
+    if (!hw || !st) return;
+    hw.submissions[sId] = !hw.submissions[sId];
+    if (!hw.submissions[sId]) st.hwMissed += 1;
+    else if (st.hwMissed > 0) st.hwMissed -= 1;
+    saveDB(); renderActiveModule();
+  };
+  window._newHwModal = () => {
+    openModal('إضافة واجب جديد', `
+      <div class="space-y-3 text-xs">
+        <input id="hwTitleInp" type="text" placeholder="عنوان الواجب" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2" />
+        <input id="hwDateInp" type="date" value="2026-12-15" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2" />
+        <button onclick="window._saveHw()" class="w-full py-2 rounded-xl bg-sky-600 text-white font-bold">حفظ الواجب</button>
+      </div>
+    `);
+  };
+  window._saveHw = () => {
+    const title = document.getElementById('hwTitleInp')?.value.trim();
+    const dueDate = document.getElementById('hwDateInp')?.value;
+    if (!title) return;
+    db.homeworkList.unshift({ id: 'hw_' + Date.now(), title, dueDate, className: db.activeClass, submissions: {} });
+    saveDB(); closeModal(); toast('تم تسجيل الواجب', 'success'); renderActiveModule();
+  };
+  window._draftParentHw = (sId) => {
+    const s = db.students.find(x => x.id === sId);
+    if (!s) return;
+    const msg = `السلام عليكم ورحمة الله وبركاته ولي أمر الطالبة ${s.name} المحترم، نود إعلامكم بضرورة متابعة الطالبة في إنجاز الواجبات المنزلية المتأخرة (${s.hwMissed} مرات) لنعمل معاً على دعم تقدمها الدراسي. معلمة اللغة العربية.`;
+    db.parentComms.unshift({ id: 'pc_' + Date.now(), studentId: s.id, studentName: s.name, template: 'متابعة واجب', message: msg, approved: false, time: new Date().toLocaleTimeString('ar-JO') });
+    saveDB(); switchModule('parents');
+  };
+
+  function renderLessonModule(el) {
+    const pendingCount = db.lessonPlan.items.filter(i => i.status === 'pending').length;
+    el.innerHTML = `
+      <div class="space-y-5">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <h2 class="text-xl font-extrabold text-white">مساعد الخطة الدراسية: ${db.lessonPlan.title}</h2>
+            <p class="text-xs text-slate-400">العناصر المتبقية: ${pendingCount} (العناصر المتجاوزة لا يُعاد التنبيه إليها)</p>
+          </div>
+          <button onclick="window._addLessonItemModal()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">+ إضافة عنصر للخطة</button>
+        </div>
+        <div class="space-y-2.5">
+          ${db.lessonPlan.items.map(item => `
+            <div class="glass rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 ${item.status === 'completed' ? 'border-emerald-500/40 opacity-80' : item.status === 'skipped' ? 'opacity-50' : ''}">
+              <div>
+                <span class="text-[11px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold ml-2">${item.category}</span>
+                <span class="text-sm font-bold ${item.status === 'completed' ? 'line-through text-emerald-300' : 'text-white'}">${item.text}</span>
+              </div>
+              <div class="flex gap-1.5 text-xs">
+                <button onclick="window._setPlanStatus('${item.id}','completed')" class="px-2.5 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white font-bold">أنجزت</button>
+                <button onclick="window._setPlanStatus('${item.id}','snoozed')" class="px-2.5 py-1 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white font-bold">ذكّرني لاحقاً</button>
+                <button onclick="window._setPlanStatus('${item.id}','skipped')" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200">تخطّ</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+  window._setPlanStatus = (id, status) => {
+    const it = db.lessonPlan.items.find(i => i.id === id);
+    if (!it) return;
+    it.status = status;
+    saveDB(); renderActiveModule();
+  };
+  window._addLessonItemModal = () => {
+    openModal('إضافة عنصر خطة', `
+      <div class="space-y-3 text-xs">
+        <select id="lpCat" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+          ${['الأهداف', 'المفاهيم', 'المهارات', 'الأنشطة', 'التقويم', 'الواجبات'].map(c => `<option value="${c}">${c}</option>`).join('')}
+        </select>
+        <input id="lpTxt" type="text" placeholder="نص العنصر" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2" />
+        <button onclick="window._saveLpItem()" class="w-full py-2 rounded-xl bg-sky-600 text-white font-bold">حفظ</button>
+      </div>
+    `);
+  };
+  window._saveLpItem = () => {
+    const category = document.getElementById('lpCat')?.value;
+    const text = document.getElementById('lpTxt')?.value.trim();
+    if (!text) return;
+    db.lessonPlan.items.push({ id: 'lp_' + Date.now(), category, text, status: 'pending' });
+    saveDB(); closeModal(); renderActiveModule();
+  };
+
+  function renderTimerModule(el) {
+    el.innerHTML = `
+      <div class="glass rounded-2xl p-6 max-w-3xl mx-auto text-center space-y-6">
+        <div class="text-xs font-bold text-sky-300">${timerModeLabel}</div>
+        <div id="timerBigDisplay" class="text-6xl sm:text-7xl font-mono font-extrabold text-white tracking-wider">${fmtTime(timerSeconds)}</div>
+        <div class="flex flex-wrap justify-center gap-2">
+          <button onclick="window._startPreset(45,'مؤقت الحصة الكلي')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-sky-600 text-xs font-bold">الحصة (45 د)</button>
+          <button onclick="window._startPreset(10,'مؤقت الشرح')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-sky-600 text-xs font-bold">الشرح (10 د)</button>
+          <button onclick="window._startPreset(5,'مؤقت الأنشطة')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-sky-600 text-xs font-bold">الأنشطة (5 د)</button>
+          <button onclick="window._startPreset(7,'مؤقت المجموعات')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-sky-600 text-xs font-bold">المجموعات (7 د)</button>
+          <button onclick="window._startPreset(15,'مؤقت الاختبارات')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-sky-600 text-xs font-bold">الاختبار (15 د)</button>
+        </div>
+        <div class="flex justify-center gap-3">
+          <button onclick="window._resumeT()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">تشغيل / استئناف</button>
+          <button onclick="window._pauseT()" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold">إيقاف مؤقت</button>
+        </div>
+      </div>
+    `;
+  }
+  window._startPreset = startTimerPreset;
+  window._resumeT = resumeTimer;
+  window._pauseT = pauseTimer;
+
+  function renderWhiteboardModule(el) {
+    el.innerHTML = `
+      <div class="space-y-3">
+        <div class="glass rounded-2xl p-3 flex flex-wrap items-center gap-2">
+          <button onclick="window._wbTool('pen')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-bold">✏️ قلم</button>
+          <button onclick="window._wbTool('highlighter')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-bold">🖍️ تظليل</button>
+          <button onclick="window._wbTool('eraser')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-bold">🧽 ممحاة</button>
+          <button onclick="window._wbTool('rect')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-bold">⬜ مستطيل</button>
+          <button onclick="window._wbTool('arrow')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-bold">➡️ سهم</button>
+          <input type="color" value="${wbState.color}" onchange="window._wbColor(this.value)" class="w-8 h-8 rounded cursor-pointer bg-transparent" />
+          <label class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold cursor-pointer">
+            خلفية شريحة/صورة
+            <input type="file" accept="image/*" class="hidden" onchange="window._wbBg(this)" />
+          </label>
+          <button onclick="window._wbUndo()" class="px-3 py-1.5 rounded-lg bg-slate-700 text-xs font-bold">تراجع</button>
+          <button onclick="window._wbClear()" class="px-3 py-1.5 rounded-lg bg-rose-600/80 text-white text-xs font-bold">مسح</button>
+          <button onclick="window._wbSavePng()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">حفظ صورة PNG</button>
+        </div>
+        <canvas id="wbCanvas" class="w-full h-[460px] bg-white rounded-2xl shadow-xl cursor-crosshair touch-none"></canvas>
+      </div>
+    `;
+    const canvas = document.getElementById('wbCanvas');
+    canvas.width = canvas.offsetWidth;
+    canvas.height = 460;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const getPos = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: t.clientX - r.left, y: t.clientY - r.top };
+    };
+    const pushHist = () => { wbState.history.push(canvas.toDataURL()); if (wbState.history.length > 25) wbState.history.shift(); };
+    pushHist();
+
+    const start = (e) => {
+      e.preventDefault();
+      wbState.drawing = true;
+      const p = getPos(e);
+      wbState.startX = p.x; wbState.startY = p.y;
+      if (wbState.tool === 'pen' || wbState.tool === 'highlighter' || wbState.tool === 'eraser') {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      }
+    };
+    const move = (e) => {
+      if (!wbState.drawing) return;
+      e.preventDefault();
+      const p = getPos(e);
+      if (wbState.tool === 'pen' || wbState.tool === 'highlighter' || wbState.tool === 'eraser') {
+        ctx.lineCap = 'round';
+        ctx.lineWidth = wbState.tool === 'highlighter' ? 16 : wbState.tool === 'eraser' ? 20 : 4;
+        ctx.strokeStyle = wbState.tool === 'eraser' ? '#ffffff' : wbState.color;
+        ctx.globalAlpha = wbState.tool === 'highlighter' ? 0.35 : 1;
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    };
+    const end = (e) => {
+      if (!wbState.drawing) return;
+      wbState.drawing = false;
+      const r = canvas.getBoundingClientRect();
+      const t = e.changedTouches ? e.changedTouches[0] : e;
+      const x = t.clientX - r.left, y = t.clientY - r.top;
+      ctx.strokeStyle = wbState.color;
+      ctx.lineWidth = 3;
+      if (wbState.tool === 'rect') {
+        ctx.strokeRect(wbState.startX, wbState.startY, x - wbState.startX, y - wbState.startY);
+      } else if (wbState.tool === 'arrow') {
+        ctx.beginPath(); ctx.moveTo(wbState.startX, wbState.startY); ctx.lineTo(x, y); ctx.stroke();
+      }
+      pushHist();
+    };
+    canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false }); canvas.addEventListener('touchmove', move, { passive: false }); canvas.addEventListener('touchend', end);
+  }
+  window._wbTool = (t) => { wbState.tool = t; };
+  window._wbColor = (c) => { wbState.color = c; };
+  window._wbClear = () => {
+    const c = document.getElementById('wbCanvas');
+    if (c) { const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); }
+  };
+  window._wbUndo = () => {
+    const c = document.getElementById('wbCanvas');
+    if (!c || wbState.history.length < 2) return;
+    wbState.history.pop();
+    const img = new Image();
+    img.onload = () => c.getContext('2d').drawImage(img, 0, 0);
+    img.src = wbState.history[wbState.history.length - 1];
+  };
+  window._wbBg = (inp) => {
+    const f = inp.files?.[0];
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      const c = document.getElementById('wbCanvas');
+      if (c) c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    };
+    img.src = URL.createObjectURL(f);
+  };
+  window._wbSavePng = () => {
+    const c = document.getElementById('wbCanvas');
+    if (!c) return;
+    if (c.toBlob) {
+      c.toBlob((blob) => {
+        if (blob) {
+          triggerNativeOrBlobDownload(blob, 'سبورة_الحصة.png', 'image/png');
+          toast('تم حفظ السبورة كصورة PNG', 'success');
+        }
+      }, 'image/png');
+    } else {
+      const a = document.createElement('a');
+      a.href = c.toDataURL('image/png');
+      a.download = 'سبورة_الحصة.png';
+      a.click();
+      toast('تم حفظ السبورة كصورة PNG', 'success');
+    }
+  };
+
+  function renderGamesModule(el) {
+    el.innerHTML = `
+      <div class="grid md:grid-cols-2 gap-6">
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <h2 class="text-lg font-extrabold text-white">🔐 تحدي فك الشفرة النحوية</h2>
+          <p class="text-xs text-slate-300">أجيبي عن الأسئلة لفتح الخزنة وكسب +3 نقاط للمجموعة:</p>
+          <div class="space-y-3 text-xs">
+            <div class="p-3 rounded-xl bg-slate-800/80">
+              <div class="font-bold mb-1">1. ما علامة رفع المبتدأ المفرد؟</div>
+              <select id="gmQ1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5">
+                <option value="">اختاري...</option><option value="الضمة">الضمة</option><option value="الفتحة">الفتحة</option>
+              </select>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-800/80">
+              <div class="font-bold mb-1">2. في جملة (العلمُ نورٌ)، أين الخبر؟</div>
+              <select id="gmQ2" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5">
+                <option value="">اختاري...</option><option value="العلم">العلم</option><option value="نور">نور</option>
+              </select>
+            </div>
+            <button onclick="window._checkEscapeGame()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-sky-600 text-white font-bold">فتح الشفرة!</button>
+          </div>
+        </div>
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <h2 class="text-lg font-extrabold text-white">⚡ تحدي ترتيب الجملة</h2>
+          <p class="text-xs text-slate-300">رتّبي الكلمات لتكوين جملة اسمية صحيحة: <b>[المجتهدةُ - الطالبةُ - متفوقةٌ]</b></p>
+          <input id="gmOrderInp" type="text" placeholder="اكتبي الجملة مرتبة..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm" />
+          <button onclick="window._checkOrderGame()" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">تحقق من الإجابة</button>
+        </div>
+      </div>
+    `;
+  }
+  window._checkEscapeGame = () => {
+    const a1 = document.getElementById('gmQ1')?.value;
+    const a2 = document.getElementById('gmQ2')?.value;
+    if (a1 === 'الضمة' && a2 === 'نور') {
+      if (window.confetti) confetti({ particleCount: 70 });
+      awardPoints('group', db.groups[0].id, 3, 'فك شفرة غرفة الهروب');
+    } else toast('تحققي من الإجابات وحاولي مجدداً!', 'warn');
+  };
+  window._checkOrderGame = () => {
+    const v = (document.getElementById('gmOrderInp')?.value || '').trim();
+    if (v.includes('الطالبة') && v.includes('المجتهدة') && v.includes('متفوقة')) {
+      toast('أحسنتِ! جملة اسمية سليمة 100%', 'success');
+      if (window.confetti) confetti({ particleCount: 50 });
+    } else toast('حاولي البدء بالمبتدأ ثم النعت ثم الخبر', 'warn');
+  };
+
+  function renderReportsModule(el) {
+    const sts = classStudents();
+    const present = sts.filter(s => s.attendance === 'حاضرة').length;
+    const avgScore = Math.round(sts.reduce((a, b) => a + b.evalScore, 0) / Math.max(1, sts.length));
+    const completedPlan = db.lessonPlan.items.filter(i => i.status === 'completed').length;
+    const followUp = sts.filter(s => s.hwMissed >= 3 || s.evalScore < 70);
+
+    el.innerHTML = `
+      <div class="space-y-6">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <h2 class="text-xl font-extrabold text-white">التقارير وتقرير نهاية اليوم</h2>
+          <div class="flex gap-2">
+            <button onclick="window._saveDailyReport()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">حفظ تقرير اليوم بالأرشيف</button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-700 text-white text-xs font-bold">طباعة / حفظ PDF</button>
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-4 gap-3">
+          <div class="glass rounded-xl p-4"><div class="text-xs text-slate-400">الحضور اليوم</div><div class="text-2xl font-extrabold text-emerald-400">${present}/${sts.length}</div></div>
+          <div class="glass rounded-xl p-4"><div class="text-xs text-slate-400">متوسط التقييم</div><div class="text-2xl font-extrabold text-sky-400">${avgScore}%</div></div>
+          <div class="glass rounded-xl p-4"><div class="text-xs text-slate-400">عناصر الخطة المنجزة</div><div class="text-2xl font-extrabold text-purple-400">${completedPlan}/${db.lessonPlan.items.length}</div></div>
+          <div class="glass rounded-xl p-4"><div class="text-xs text-slate-400">طالبات بحاجة لمتابعة</div><div class="text-2xl font-extrabold text-rose-400">${followUp.length}</div></div>
+        </div>
+        <div class="grid lg:grid-cols-2 gap-6">
+          <div class="glass rounded-2xl p-4">
+            <h3 class="font-bold text-sm text-sky-300 mb-3">مقارنة نقاط المجموعات</h3>
+            <div class="relative h-64"><canvas id="repChart"></canvas></div>
+          </div>
+          <div class="glass rounded-2xl p-4 space-y-3">
+            <h3 class="font-bold text-sm text-amber-300">ملخص تقرير نهاية اليوم</h3>
+            <div class="text-xs text-slate-300 space-y-1.5">
+              <p>• <b>الشعبة:</b> ${db.activeClass} | <b>الدرس:</b> ${db.lessonPlan.title}</p>
+              <p>• <b>الطالبات المحتاجات للمتابعة:</b> ${followUp.map(f => f.name).join('، ') || 'لا يوجد'}</p>
+              <p>• <b>الأرشيف المحفوظ:</b> ${db.dailyReportsArchive.length} تقارير سابقة</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    const ctx = document.getElementById('repChart');
+    if (ctx && window.Chart) {
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: db.groups.map(g => g.short),
+          datasets: [{ label: 'النقاط', data: db.groups.map(g => g.points), backgroundColor: db.groups.map(g => g.color), borderRadius: 8 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+    }
+  }
+  window._saveDailyReport = () => {
+    db.dailyReportsArchive.unshift({ id: 'dr_' + Date.now(), date: new Date().toLocaleDateString('ar-JO'), className: db.activeClass, lesson: db.lessonPlan.title });
+    saveDB(); toast('تم حفظ تقرير نهاية اليوم في الأرشيف', 'success'); renderActiveModule();
+  };
+
+  function renderLibraryModule(el) {
+    el.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex flex-wrap justify-between items-center gap-3">
+          <h2 class="text-xl font-extrabold text-white">بنك الأنشطة ومكتبة الملفات</h2>
+          <button onclick="window._addLibModal()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">+ إضافة مورد</button>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${db.libraryItems.map(item => `
+            <div class="glass rounded-2xl p-4 space-y-2">
+              <span class="text-[11px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold">${item.type}</span>
+              <h3 class="font-bold text-sm text-white">${item.title}</h3>
+              <div class="text-xs text-slate-400">${item.subject} • ${item.grade} • ${item.lesson}</div>
+              <p class="text-xs text-slate-300">${item.note}</p>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+  window._addLibModal = () => {
+    openModal('إضافة مورد جديد للمكتبة', `
+      <div class="space-y-3 text-xs">
+        <input id="libT" type="text" placeholder="عنوان الملف أو النشاط" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2" />
+        <select id="libType" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+          <option>عرض PowerPoint</option><option>ملف PDF</option><option>ورقة عمل</option><option>لعبة تعليمية</option><option>خطة درس</option>
+        </select>
+        <input id="libL" type="text" placeholder="الدرس المرتبط" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2" />
+        <button onclick="window._saveLib()" class="w-full py-2 rounded-xl bg-sky-600 text-white font-bold">حفظ بالمكتبة</button>
+      </div>
+    `);
+  };
+  window._saveLib = () => {
+    const title = document.getElementById('libT')?.value.trim();
+    const type = document.getElementById('libType')?.value;
+    const lesson = document.getElementById('libL')?.value.trim() || 'عام';
+    if (!title) return;
+    db.libraryItems.unshift({ id: 'lib_' + Date.now(), title, type, subject: 'اللغة العربية', grade: 'الخامس', section: db.activeClass, lesson, note: 'مضاف من المعلمة' });
+    saveDB(); closeModal(); toast('تمت الإضافة للمكتبة', 'success'); renderActiveModule();
+  };
+
+  function renderSettingsModule(el) {
+    el.innerHTML = `
+      <div class="glass rounded-2xl p-6 max-w-2xl space-y-5">
+        <h2 class="text-xl font-extrabold text-white">الإعدادات والنسخ الاحتياطي</h2>
+        <label class="flex items-center gap-2 text-sm text-slate-200">
+          <input type="checkbox" ${db.settings.soundEffects ? 'checked' : ''} onchange="window._toggleSfx(this.checked)" class="accent-sky-500" />
+          تفعيل المؤثرات الصوتية والتنبيهات
+        </label>
+        <div class="flex flex-wrap gap-3">
+          <button onclick="window._exportBackup()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">تنزيل نسخة احتياطية (JSON)</button>
+          <button onclick="window._resetDemoData()" class="px-4 py-2 rounded-xl bg-rose-600/80 text-white text-xs font-bold">إعادة ضبط البيانات الافتراضية</button>
+        </div>
+      </div>
+    `;
+  }
+  window._toggleSfx = (v) => { db.settings.soundEffects = v; saveDB(); };
+  window._exportBackup = () => {
+    triggerNativeOrBlobDownload(new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' }), `ClassMate_AI_Backup_${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+    toast('تم تصدير النسخة الاحتياطية', 'success');
+  };
+  window._resetDemoData = () => {
+    db = createInitialState();
+    saveDB();
+    toast('تمت استعادة البيانات الافتراضية', 'info');
+    renderActiveModule();
+  };
+
+  function renderTrafficModule(el) {
+    el.innerHTML = `
+      <div class="glass rounded-2xl p-6 max-w-lg mx-auto text-center space-y-5">
+        <h2 class="text-xl font-extrabold text-white">إشارة المرور الصفية</h2>
+        <div class="bg-slate-900 rounded-3xl p-6 inline-flex flex-col gap-4 border border-slate-700">
+          <button onclick="window._setTraffic('red')" class="w-20 h-20 rounded-full ${db.traffic.state === 'red' ? 'bg-rose-500 shadow-[0_0_30px_#f43f5e]' : 'bg-rose-950/50'} transition"></button>
+          <button onclick="window._setTraffic('yellow')" class="w-20 h-20 rounded-full ${db.traffic.state === 'yellow' ? 'bg-amber-400 shadow-[0_0_30px_#fbbf24]' : 'bg-amber-950/50'} transition"></button>
+          <button onclick="window._setTraffic('green')" class="w-20 h-20 rounded-full ${db.traffic.state === 'green' ? 'bg-emerald-400 shadow-[0_0_30px_#34d399]' : 'bg-emerald-950/50'} transition"></button>
+        </div>
+        <div class="text-base font-bold text-sky-300">${db.traffic.state === 'green' ? db.traffic.greenText : db.traffic.state === 'yellow' ? db.traffic.yellowText : db.traffic.redText}</div>
+      </div>
+    `;
+  }
+  window._setTraffic = (st) => { db.traffic.state = st; saveDB(); updateMiniBadges(); renderActiveModule(); };
+
+  function renderPickerModule(el) {
+    const sts = classStudents();
+    el.innerHTML = `
+      <div class="grid lg:grid-cols-2 gap-6 items-center">
+        <div class="glass rounded-2xl p-5 text-center space-y-4">
+          <h2 class="text-xl font-extrabold text-white">عجلة الحظ والاختيار العشوائي</h2>
+          <canvas id="wheelCanvas" width="320" height="320" class="mx-auto max-w-full"></canvas>
+          <div class="flex flex-wrap justify-center gap-2">
+            <button onclick="window._spinWheel()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-purple-600 text-white text-sm font-bold shadow">أديري العجلة!</button>
+            <button onclick="window._pickOne()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold">اختيار طالبة</button>
+            <button onclick="window._resetPicker()" class="px-4 py-2.5 rounded-xl bg-slate-700 text-white text-xs font-bold">إعادة ضبط المستثنيات (${db.pickerExcludedIds.length})</button>
+          </div>
+        </div>
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="font-bold text-sm text-sky-300">سجل توزيع فرص المشاركة</h3>
+          <div class="space-y-1.5 max-h-80 overflow-y-auto">
+            ${sts.map(s => `<div class="flex justify-between p-2.5 rounded-xl bg-slate-800/70 text-xs"><span>${s.name}</span><span class="text-sky-300 font-bold">${s.participation} مشاركة</span></div>`).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+    drawWheel();
+  }
+  function drawWheel() {
+    const c = document.getElementById('wheelCanvas');
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    const sts = classStudents();
+    const n = Math.max(1, sts.length);
+    const arc = (2 * Math.PI) / n;
+    const colors = ['#0284c7', '#7c3aed', '#059669', '#d97706', '#e11d48', '#0891b2'];
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.save();
+    ctx.translate(160, 160);
+    ctx.rotate(wheelAngle);
+    sts.forEach((s, i) => {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 145, i * arc, (i + 1) * arc);
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fill();
+      ctx.save();
+      ctx.rotate(i * arc + arc / 2);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 12px Cairo';
+      ctx.fillText(s.name.split(' ')[0], 55, 4);
+      ctx.restore();
+    });
+    ctx.restore();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.moveTo(160, 22); ctx.lineTo(150, 4); ctx.lineTo(170, 4); ctx.fill();
+  }
+  window._spinWheel = () => {
+    if (wheelSpinning) return;
+    wheelSpinning = true;
+    let vel = 0.35 + Math.random() * 0.2;
+    const anim = () => {
+      wheelAngle += vel;
+      vel *= 0.975;
+      drawWheel();
+      if (vel > 0.004) requestAnimationFrame(anim);
+      else { wheelSpinning = false; pickRandomStudent(1); }
+    };
+    anim();
+  };
+  window._pickOne = () => pickRandomStudent(1);
+  window._resetPicker = () => { db.pickerExcludedIds = []; saveDB(); toast('تمت إعادة ضبط العجلة لجميع الطالبات'); renderActiveModule(); };
+
+  function renderSeatingModule(el) {
+    const sts = classStudents();
+    el.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="text-xl font-extrabold text-white">خريطة المقاعد التفاعلية — ${db.activeClass}</h2>
+          <span class="text-xs text-slate-400">اضغطي على المقعد لفتح ملف الطالبة أو منحها نقطة</span>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-800/80 text-center text-xs font-bold text-sky-300 border border-slate-700">السبورة الذكية (مقدمة الصف)</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          ${sts.map(s => `
+            <div onclick="window._openStudentProfile('${s.id}')" class="glass rounded-2xl p-4 text-center cursor-pointer hover:border-sky-400 transition">
+              <div class="text-xs text-slate-400">مقعد ${s.seat}</div>
+              <div class="font-bold text-sm text-white mt-1">${s.name}</div>
+              <div class="text-xs text-sky-300 font-bold mt-1">${s.points} نقطة</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderStickersModule(el) {
+    const stickers = ['⭐ نجمة التميز', '🏆 بطلة الحصة', '🥇 المركز الأول', '👏 أحسنتِ يا مبدعة', '💎 مشاركة رائعة', '🎉 احتفال'];
+    el.innerHTML = `
+      <div class="glass rounded-2xl p-6 space-y-4">
+        <h2 class="text-xl font-extrabold text-white">الملصقات الذكية العائمة</h2>
+        <p class="text-xs text-slate-400">اضغطي على أي ملصق لإظهاره على الشاشة (ويمكنكِ إزالته بالضغط عليه):</p>
+        <div class="flex flex-wrap gap-3">
+          ${stickers.map(st => `<button onclick="window._spawnSticker('${st}')" class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-sky-600/40 border border-slate-700 text-sm font-bold">${st}</button>`).join('')}
+          <button onclick="window._clearStickers()" class="px-4 py-3 rounded-2xl bg-rose-600/70 text-white text-xs font-bold">إزالة جميع الملصقات</button>
+        </div>
+      </div>
+    `;
+  }
+  window._spawnSticker = (txt) => {
+    const ov = document.getElementById('stickersOverlay');
+    const div = document.createElement('div');
+    div.className = 'pointer-events-auto absolute px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-pink-600 text-white font-extrabold text-base shadow-2xl cursor-pointer select-none';
+    div.style.top = (120 + Math.random() * 220) + 'px';
+    div.style.left = (20 + Math.random() * 55) + '%';
+    div.textContent = txt;
+    div.title = 'اضغطي للإزالة';
+    div.onclick = () => div.remove();
+    ov.appendChild(div);
+    playBeep(820, 0.15);
+  };
+  window._clearStickers = () => { document.getElementById('stickersOverlay').innerHTML = ''; };
+
+  function renderAttendanceModule(el) {
+    const sts = classStudents();
+    el.innerHTML = `
+      <div class="space-y-4">
+        <div class="flex justify-between items-center">
+          <h2 class="text-xl font-extrabold text-white">إدارة الحضور — ${db.activeClass}</h2>
+          <button onclick="window._exportStudentsCSV()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">تصدير كشف الحضور Excel</button>
+        </div>
+        <div class="space-y-2">
+          ${sts.map(s => `
+            <div class="glass rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-sm text-white">${s.name}</span>
+              <div class="flex gap-1.5 text-xs">
+                ${['حاضرة', 'غائبة', 'متأخرة', 'مغادرة مبكرة'].map(st => `
+                  <button onclick="window._setAtt('${s.id}','${st}')" class="px-3 py-1 rounded-lg font-bold ${s.attendance === st ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}">${st}</button>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+  window._setAtt = (id, st) => { const s = db.students.find(x => x.id === id); if (s) { s.attendance = st; saveDB(); renderActiveModule(); } };
+
+  function renderExitTicketModule(el) {
+    const ticket = db.exitTickets[0];
+    const total = ticket.responses.length;
+    const correct = ticket.responses.filter(r => r.isCorrect).length;
+    const pct = total ? Math.round((correct / total) * 100) : 0;
+    const needSupport = ticket.responses.filter(r => !r.isCorrect);
+
+    el.innerHTML = `
+      <div class="grid lg:grid-cols-2 gap-6">
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <h2 class="text-lg font-extrabold text-white">🎫 ${ticket.title}</h2>
+          <p class="text-sm text-sky-200 font-bold">${ticket.question}</p>
+          <div class="space-y-2">
+            ${ticket.options.map((op, idx) => `<div class="p-2.5 rounded-xl bg-slate-800 text-xs ${idx === ticket.correctIndex ? 'border border-emerald-500/60 text-emerald-300' : 'text-slate-300'}">${idx + 1}. ${op}</div>`).join('')}
+          </div>
+          <div class="pt-2 border-t border-slate-700 space-y-2">
+            <div class="text-xs font-bold text-slate-300">تسجيل إجابة طالبة الآن:</div>
+            <div class="flex flex-wrap gap-2">
+              <select id="etStudent" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs">${classStudents().map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+              <select id="etChoice" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs">${ticket.options.map((o, i) => `<option value="${i}">خيار ${i + 1}</option>`).join('')}</select>
+              <button onclick="window._recordEtResp()" class="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-bold">تسجيل</button>
+            </div>
+          </div>
+        </div>
+        <div class="glass rounded-2xl p-5 space-y-4">
+          <h2 class="text-lg font-extrabold text-white">🔍 كاشف الفجوات التعليمية (بيانات فعلية)</h2>
+          <div class="grid grid-cols-2 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-slate-800"><div class="text-xs text-slate-400">نسبة الإتقان الفعلية</div><div class="text-2xl font-extrabold text-emerald-400">${pct}%</div></div>
+            <div class="p-3 rounded-xl bg-slate-800"><div class="text-xs text-slate-400">طالبات يحتجن لدعم</div><div class="text-2xl font-extrabold text-rose-400">${needSupport.length}</div></div>
+          </div>
+          <div class="text-xs space-y-1.5">
+            <p><b>المهارة:</b> ${ticket.skill}</p>
+            <p><b>الطالبات المحتاجات لمراجعة:</b> ${needSupport.map(n => n.studentName).join('، ') || 'الجميع أتقن المهارة'}</p>
+            <div class="p-3 rounded-xl bg-sky-950/60 border border-sky-500/40 text-sky-200 mt-2">
+              <b>النشاط العلاجي المقترح:</b> تطبيق ورقة عمل المستوى الأساسي (تمييز الخبر عن المبتدأ ببطاقات ملوّنة) للطالبات المحتاجات للدعم.
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  window._recordEtResp = () => {
+    const sId = document.getElementById('etStudent')?.value;
+    const ch = Number(document.getElementById('etChoice')?.value);
+    const st = db.students.find(s => s.id === sId);
+    const t = db.exitTickets[0];
+    if (!st || !t) return;
+    t.responses = t.responses.filter(r => r.studentId !== sId);
+    t.responses.push({ studentId: sId, studentName: st.name, selectedIndex: ch, isCorrect: ch === t.correctIndex });
+    saveDB(); toast('تم تحليل وتسجيل الإجابة', 'success'); renderActiveModule();
+  };
+
+  function renderBadgesModule(el) {
+    el.innerHTML = `
+      <div class="space-y-5">
+        <h2 class="text-xl font-extrabold text-white">أوسمة الإنجاز</h2>
+        <div class="glass rounded-2xl p-4 flex flex-wrap items-center gap-3">
+          <select id="bdStudent" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs">${classStudents().map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+          <select id="bdBadge" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs">${db.badgesCatalog.map(b => `<option value="${b.id}">${b.icon} ${b.name}</option>`).join('')}</select>
+          <button onclick="window._grantBadge()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">منح الوسام</button>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          ${db.badgesCatalog.map(b => `
+            <div class="glass rounded-2xl p-4 text-center">
+              <div class="text-3xl mb-1">${b.icon}</div>
+              <div class="font-bold text-sm text-white">${b.name}</div>
+              <div class="text-xs text-slate-400 mt-1">${b.desc}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+  window._grantBadge = () => {
+    const sId = document.getElementById('bdStudent')?.value;
+    const bId = document.getElementById('bdBadge')?.value;
+    const st = db.students.find(s => s.id === sId);
+    const bd = db.badgesCatalog.find(b => b.id === bId);
+    if (!st || !bd) return;
+    st.badges.push({ id: bd.id, name: bd.name, date: new Date().toISOString().slice(0, 10) });
+    saveDB();
+    if (window.confetti) confetti({ particleCount: 50 });
+    toast(`تم منح ${bd.name} للطالبة ${st.name}`, 'success');
+  };
+
+  function renderArabicLabsModule(el) {
+    el.innerHTML = `
+      <div class="grid md:grid-cols-2 gap-5">
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="font-extrabold text-base text-sky-300">أ. مختبر النحو (مع التشكيل والسياق)</h3>
+          <p class="text-xs text-slate-300">اختاري جملة مضبوطة بالشكل لعرض التحليل السياقي والإعراب التام:</p>
+          <select id="nahwSel" onchange="window._showNahw()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs">
+            <option value="0">السَّمَاءُ صَافِيَةٌ</option>
+            <option value="1">كَتَبَتِ الطَّالِبَةُ الدَّرْسَ</option>
+            <option value="2">كَانَ الجَوُّ مُعْتَدِلاً</option>
+          </select>
+          <div id="nahwOut" class="p-3 rounded-xl bg-slate-900/80 text-xs text-slate-200 space-y-1">
+            <div>• <b>السَّمَاءُ:</b> مبتدأ مرفوع وعلامة رفعه الضمة الظاهرة على آخره.</div>
+            <div>• <b>صَافِيَةٌ:</b> خبر مرفوع وعلامة رفعه الضمة الظاهرة على آخره.</div>
+          </div>
+        </div>
+        <div class="glass rounded-2xl p-5 space-y-3">
+          <h3 class="font-extrabold text-base text-emerald-300">ب. مختبر الإملاء</h3>
+          <p class="text-xs text-slate-300">اختبار سريع في الهمزات والتاء:</p>
+          <div class="text-xs font-bold">أي الكلمتين كُتبت همزتها بشكل صحيح؟</div>
+          <div class="flex gap-2">
+            <button onclick="window._imlaAns(true)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-emerald-600 text-xs font-bold">مُؤْمِنٌ</button>
+            <button onclick="window._imlaAns(false)" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-xs font-bold">مَئْمِنٌ</button>
+          </div>
+        </div>
+        <div class="glass rounded-2xl p-5 space-y-2">
+          <h3 class="font-extrabold text-base text-purple-300">ج. مختبر المفردات والنصوص</h3>
+          <div class="text-xs text-slate-300 space-y-1">
+            <p>• <b>الكلمة:</b> الـمُثَابَرَةُ — <b>المرادف:</b> المواظبة والاجتهاد — <b>الضد:</b> التراخي والتقاعس.</p>
+            <p>• <b>الفكرة الرئيسة:</b> استخراج المعنى المحوري للنص وربطه بالشواهد.</p>
+          </div>
+        </div>
+        <div class="glass rounded-2xl p-5 space-y-2">
+          <h3 class="font-extrabold text-base text-amber-300">د. مختبر التعبير</h3>
+          <p class="text-xs text-slate-300">بناء الفقرة: (جملة مفتاحية واضحة + فكرتان داعمتان بأدوات ربط مثل: علاوة على ذلك، ومن ناحية أخرى + خاتمة موجزة).</p>
+        </div>
+      </div>
+    `;
+  }
+  window._showNahw = () => {
+    const idx = Number(document.getElementById('nahwSel')?.value || 0);
+    const data = [
+      '<div>• <b>السَّمَاءُ:</b> مبتدأ مرفوع وعلامة رفعه الضمة.</div><div>• <b>صَافِيَةٌ:</b> خبر مرفوع وعلامة رفعه الضمة.</div>',
+      '<div>• <b>كَتَبَتِ:</b> فعل ماضٍ مبني على الفتح والتاء للتأنيث.</div><div>• <b>الطَّالِبَةُ:</b> فاعل مرفوع بالضمة.</div><div>• <b>الدَّرْسَ:</b> مفعول به منصوب بالفتحة.</div>',
+      '<div>• <b>كَانَ:</b> فعل ماضٍ ناسخ.</div><div>• <b>الجَوُّ:</b> اسم كان مرفوع بالضمة.</div><div>• <b>مُعْتَدِلاً:</b> خبر كان منصوب بالفتحة.</div>'
+    ];
+    document.getElementById('nahwOut').innerHTML = data[idx];
+  };
+  window._imlaAns = (ok) => toast(ok ? 'إجابة صحيحة! الهمزة ساكنة بعد ضم فتُكتب على واو.' : 'حاولي مجدداً: ننظر لحركة الهمزة وما قبلها.', ok ? 'success' : 'warn');
+
+  function renderWorksheetsModule(el) {
+    el.innerHTML = `
+      <div class="glass rounded-2xl p-6 space-y-4">
+        <h2 class="text-xl font-extrabold text-white">مولد أوراق العمل والتفريد التعليمي (3 مستويات)</h2>
+        <div class="grid sm:grid-cols-3 gap-3 text-xs">
+          <input id="wsTopic" type="text" value="المبتدأ والخبر" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2" placeholder="الموضوع" />
+          <select id="wsLevel" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2">
+            <option value="أساسي">المستوى الأول: أساسي</option>
+            <option value="متوسط">المستوى الثاني: متوسط</option>
+            <option value="متقدم">المستوى الثالث: متقدم</option>
+          </select>
+          <button onclick="window._genWs()" class="px-4 py-2 rounded-xl bg-sky-600 text-white font-bold">توليد ورقة العمل + نموذج الإجابة</button>
+        </div>
+        <div id="wsPreview" class="p-4 rounded-xl bg-slate-900/80 border border-slate-700 text-xs text-slate-200 space-y-2">
+          اضغطي "توليد ورقة العمل" لإنشاء نموذج جاهز للطباعة أو التصدير إلى Word.
+        </div>
+        <button onclick="window._downloadWsDoc()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">تصدير بصيغة Word (.doc)</button>
+      </div>
+    `;
+  }
+  window._genWs = () => {
+    const topic = document.getElementById('wsTopic')?.value.trim() || 'الدرس';
+    const lvl = document.getElementById('wsLevel')?.value;
+    const content = lvl === 'أساسي'
+      ? `<b>ورقة عمل (${topic} — المستوى الأساسي):</b><br>1. ضعي خطاً تحت المبتدأ في الجملة: الطالبةُ مجتهدةٌ.<br>2. اختاري الخبر المناسب: السماءُ (صافيةٌ / يكتبُ).<br><hr class="my-2 border-slate-700"><b>نموذج الإجابة:</b> 1. الطالبةُ | 2. صافيةٌ`
+      : lvl === 'متوسط'
+      ? `<b>ورقة عمل (${topic} — المستوى المتوسط):</b><br>1. استخرجي المبتدأ والخبر واضبطي أواخرهما: القراءةُ غذاءُ العقلِ.<br>2. أعربي كلمة (غذاءُ) في الجملة السابقة.<br><hr class="my-2 border-slate-700"><b>نموذج الإجابة:</b> 1. القراءةُ (مبتدأ)، غذاءُ (خبر) | 2. خبر مرفوع بالضمة.`
+      : `<b>ورقة عمل (${topic} — المستوى المتقدم):</b><br>1. أنشئي فقرة قصيرة تتضمن ثلاث جمل اسمية مترابطة، ثم علّلي سبب رفع الخبر.<br>2. حوّلي الجملة الفعلية الآتية إلى اسمية: يُبدعُ الطلبةُ في القراءةِ.<br><hr class="my-2 border-slate-700"><b>نموذج الإجابة:</b> 2. الطلبةُ يُبدعونَ في القراءةِ.`;
+    document.getElementById('wsPreview').innerHTML = content;
+    toast('تم توليد ورقة العمل ونموذج الإجابة', 'success');
+  };
+  window._downloadWsDoc = () => {
+    const html = `<html dir="rtl" lang="ar"><meta charset="utf-8"><body>${document.getElementById('wsPreview').innerHTML}</body></html>`;
+    triggerNativeOrBlobDownload(new Blob([html], { type: 'application/msword' }), 'ورقة_عمل.doc', 'application/msword');
+  };
+
+  function renderParentsModule(el) {
+    el.innerHTML = `
+      <div class="space-y-4">
+        <h2 class="text-xl font-extrabold text-white">التواصل مع أولياء الأمور (بموافقة المعلمة)</h2>
+        <div class="glass rounded-2xl p-4 flex flex-wrap gap-2 items-center">
+          <select id="pcStudent" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs">${classStudents().map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>
+          <select id="pcTpl" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs">
+            <option>إشادة وتفوق</option><option>متابعة واجب</option><option>رسالة غياب</option><option>تقرير تطور</option>
+          </select>
+          <button onclick="window._createParentDraft()" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold">إنشاء مسودة</button>
+        </div>
+        <div class="space-y-3">
+          ${db.parentComms.map(c => `
+            <div class="glass rounded-2xl p-4 space-y-2">
+              <div class="flex justify-between text-xs"><span class="font-bold text-sky-300">${c.studentName} — ${c.template}</span><span class="text-slate-400">${c.time}</span></div>
+              <textarea class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-xs text-slate-200" rows="2">${c.message}</textarea>
+              <button onclick="window._approveParentMsg('${c.id}')" class="px-3 py-1.5 rounded-lg ${c.approved ? 'bg-emerald-700' : 'bg-emerald-600'} text-white text-xs font-bold">${c.approved ? 'تمت الموافقة والنسخ ✓' : 'موافقة ونسخ للإرسال'}</button>
+            </div>
+          `).join('') || '<p class="text-xs text-slate-400">لا توجد مسودات حالياً.</p>'}
+        </div>
+      </div>
+    `;
+  }
+  window._createParentDraft = () => {
+    const s = db.students.find(x => x.id === document.getElementById('pcStudent')?.value);
+    const tpl = document.getElementById('pcTpl')?.value;
+    if (!s) return;
+    const msg = `السلام عليكم ولي أمر الطالبة ${s.name}، بخصوص (${tpl}): نحيطكم علماً بأن مستوى الطالبة الحالي (${s.level}) وتقييمها (${s.evalScore}%). مع الشكر لتعاونكم.`;
+    db.parentComms.unshift({ id: 'pc_' + Date.now(), studentId: s.id, studentName: s.name, template: tpl, message: msg, approved: false, time: new Date().toLocaleTimeString('ar-JO') });
+    saveDB(); renderActiveModule();
+  };
+  window._approveParentMsg = (id) => {
+    const c = db.parentComms.find(x => x.id === id);
+    if (!c) return;
+    c.approved = true;
+    try { navigator.clipboard.writeText(c.message); } catch (e) {
+      const ta = document.createElement('textarea'); ta.value = c.message; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    saveDB(); toast('تم اعتماد الرسالة ونسخها جاهزة للإرسال', 'success'); renderActiveModule();
+  };
+
+  function triggerSpeechRecognition() {
+    if (isAndroidNative() && typeof window.AndroidBridge.startVoiceInput === 'function') {
+      document.getElementById('globalVoiceLabel').textContent = 'أستمع الآن...';
+      window.AndroidBridge.startVoiceInput('ar-JO');
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      toast('المتصفح لا يدعم التعرف الصوتي المباشر؛ اكتبي الأمر في الخانة بالأعلى.', 'warn');
+      return;
+    }
+    const rec = new SR();
+    rec.lang = 'ar-JO';
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    document.getElementById('globalVoiceLabel').textContent = 'أستمع الآن...';
+    rec.onresult = (e) => {
+      const res = e.results[e.results.length - 1];
+      const t = res[0].transcript;
+      document.getElementById('voiceTextInput').value = t;
+      if (res.isFinal) executeVoiceCommand(t);
+    };
+    rec.onerror = (ev) => {
+      const msg = ev.error === 'not-allowed'
+        ? 'يرجى السماح بإذن الميكروفون من المتصفح لتشغيل الأوامر الصوتية.'
+        : 'لم ألتقط صوتاً واضحاً، حاولي مجدداً أو اكتبي الأمر.';
+      toast(msg, 'warn');
+    };
+    rec.onend = () => { document.getElementById('globalVoiceLabel').textContent = 'أمر صوتي (أردني / فصحى)'; };
+    try { rec.start(); } catch (e) { toast('تعذر بدء الاستماع الصوتي.', 'warn'); }
+  }
+
+  async function openFloatingPiP() {
+    if (!('documentPictureInPicture' in window)) {
+      toast('ميزة النافذة العائمة فوق البرامج مدعومة في Chrome / Edge على Windows. يمكنكِ استخدام الشريط العائم بالأسفل.', 'info');
+      return;
+    }
+    try {
+      const pipWin = await window.documentPictureInPicture.requestWindow({ width: 340, height: 240 });
+      pipWin.document.documentElement.dir = 'rtl';
+      pipWin.document.body.style.cssText = 'margin:0;padding:12px;background:#0f172a;color:#fff;font-family:sans-serif;';
+      pipWin.document.body.innerHTML = `
+        <div style="font-weight:bold;margin-bottom:8px;color:#38bdf8;">ClassMate AI — التحكم السريع</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="p1" style="padding:8px 10px;border-radius:8px;border:none;background:#0284c7;color:#fff;cursor:pointer;">🎯 اختيار طالبة</button>
+          <button id="p2" style="padding:8px 10px;border-radius:8px;border:none;background:#059669;color:#fff;cursor:pointer;">⏱️ 5 دقائق</button>
+          <button id="p3" style="padding:8px 10px;border-radius:8px;border:none;background:#d97706;color:#fff;cursor:pointer;">🏆 المنصة</button>
+        </div>
+      `;
+      pipWin.document.getElementById('p1').onclick = () => pickRandomStudent(1);
+      pipWin.document.getElementById('p2').onclick = () => startTimerPreset(5, 'مؤقت سريع');
+      pipWin.document.getElementById('p3').onclick = () => showPodiumModal();
+    } catch (e) {
+      toast('تعذر فتح النافذة العائمة المستقلة', 'warn');
+    }
+  }
+
+  function init() {
+    const sel = document.getElementById('activeClassSelect');
+    sel.innerHTML = db.classes.map(c => `<option value="${c}" ${c === db.activeClass ? 'selected' : ''}>${c}</option>`).join('');
+    sel.addEventListener('change', (e) => {
+      db.activeClass = e.target.value;
+      db.pickerExcludedIds = [];
+      saveDB();
+      renderActiveModule();
+    });
+
+    document.querySelectorAll('.sub-nav-btn').forEach(b => {
+      b.addEventListener('click', () => switchModule(b.dataset.module));
+    });
+
+    document.getElementById('globalVoiceBtn').addEventListener('click', triggerSpeechRecognition);
+    document.getElementById('runTextCmdBtn').addEventListener('click', () => executeVoiceCommand(document.getElementById('voiceTextInput').value));
+    document.getElementById('voiceTextInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') executeVoiceCommand(e.target.value);
+    });
+    document.getElementById('pipToggleBtn').addEventListener('click', openFloatingPiP);
+    document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+    document.getElementById('miniTimerBadge').addEventListener('click', () => switchModule('timer'));
+    document.getElementById('miniTrafficBadge').addEventListener('click', () => switchModule('traffic'));
+
+    const dock = document.getElementById('floatingDock');
+    document.getElementById('closeDockBtn').addEventListener('click', () => dock.classList.add('hidden'));
+    document.getElementById('toggleDockBtn').addEventListener('click', () => dock.classList.toggle('hidden'));
+
+    if (isAndroidNative()) {
+      const pipBtn = document.getElementById('pipToggleBtn');
+      if (pipBtn) pipBtn.classList.add('hidden');
+    }
+
+    updateOnlineBadge();
+    window.addEventListener('online', updateOnlineBadge);
+    window.addEventListener('offline', updateOnlineBadge);
+
+    let deferredPrompt = null;
+    const installBtn = document.getElementById('pwaInstallBtn');
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (installBtn && !isStandalone && !isAndroidNative()) {
+        installBtn.classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+    if (installBtn) {
+      installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          toast('تم تثبيت ClassMate AI على جهازك!', 'success');
+        }
+        deferredPrompt = null;
+        installBtn.classList.add('hidden');
+      });
+    }
+    window.addEventListener('appinstalled', () => {
+      if (installBtn) installBtn.classList.add('hidden');
+      toast('أصبح التطبيق جاهزاً على الشاشة الرئيسية', 'success');
+    });
+
+    if ('serviceWorker' in navigator && !isAndroidNative() && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    try {
+      const mParam = new URLSearchParams(location.search).get('module');
+      if (mParam) db.activeModule = mParam;
+    } catch (e) {}
+
+    loadSavedDragonVideo();
+    updateMiniBadges();
+    renderDock();
+    renderActiveModule();
+
+    const splash = document.getElementById('chibiSplash');
+    if (splash) {
+      setTimeout(() => {
+        splash.style.opacity = '0';
+        setTimeout(() => splash.remove(), 500);
+      }, 1150);
+    }
+  }
+
+  window._showChibiModal = () => {
+    openModal('💜 المعلمة سندس — ClassMate AI V2', `
+      <div class="flex flex-col items-center text-center space-y-3">
+        <div class="p-1 rounded-3xl bg-gradient-to-br from-sky-400 via-purple-400 to-fuchsia-400 shadow-2xl">
+          <img src="./assets/chibi.jpg" alt="تشيبي المعلمة سندس" class="max-h-[58vh] w-auto rounded-[20px] bg-[#d8c7f7]" />
+        </div>
+        <h4 class="text-lg font-extrabold text-white">المعلمة سندس</h4>
+        <p class="text-sm font-bold text-purple-300">معاً .. نصنع فرقاً 💜✨</p>
+        <p class="text-xs text-slate-400">اللغة العربية • التعليم المبتكر • الذكاء الاصطناعي</p>
+      </div>
+    `);
+  };
+  window._quickPickFromCard = () => pickRandomStudent(1);
+  window._quickPodiumFromCard = () => showPodiumModal();
+
+  window._handleAndroidBack = () => {
+    const modal = document.getElementById('appModal');
+    if (modal && !modal.classList.contains('hidden')) {
+      closeModal();
+      return true;
+    }
+    if (db.activeModule !== 'dragon') {
+      switchModule('dragon');
+      return true;
+    }
+    return false;
+  };
+
+  window.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html>
