@@ -4,8 +4,8 @@
 
 - 🌐 **رابط تطبيق الويب (PWA — قابل للتثبيت والعمل بدون إنترنت):**
   https://sondoskhashrams1992-commits.github.io/classmate-ai-v2/
-- 📱 **تنزيل تطبيق الأندرويد (APK):**
-  من صفحة الإصدارات: https://github.com/sondoskhashrams1992-commits/classmate-ai-v2/releases/latest
+- 📱 **تنزيل تطبيق الأندرويد (APK مباشرة):**
+  https://sondoskhashrams1992-commits.github.io/classmate-ai-v2/downloads/ClassMate_AI_V2.apk
 
 ## المزايا
 - التنين التفاعلي ومراقبة مستوى الصوت داخل الصف (مع الفيديو المدمج بدون إنترنت)
