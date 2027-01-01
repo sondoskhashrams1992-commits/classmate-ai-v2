@@ -1,4 +1,4 @@
-const CACHE_NAME = 'classmate-ai-v2-shell-v3';
+const CACHE_NAME = 'classmate-ai-v2-shell-v5';
 
 const PRECACHE_URLS = [
   './',
