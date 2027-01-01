@@ -224,7 +224,7 @@
   </div>
 
   <!-- Toast Container -->
-  <div id="toastContainer" class="no-print fixed top-16 left-4 z-50 space-y-2 max-w-sm"></div>
+  <div id="toastContainer" class="no-print pointer-events-none fixed top-16 left-2.5 z-50 space-y-1.5 max-w-[260px] sm:max-w-xs"></div>
 
 <script>
 (() => {
@@ -484,6 +484,40 @@
     executeVoiceCommand(text, { silentUnknown: !!isContinuous });
   };
 
+  function isMobileBrowser() {
+    return !isAndroidNative() && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  }
+
+  window._setNativeVoiceStatus = (state, detail) => {
+    const fb = document.getElementById('voiceFeedback');
+    if (state === 'listening') {
+      setVoiceListeningUI(true, '🟢 يسمعك تلقائياً');
+      if (fb) {
+        fb.textContent = detail || '🟢 الميكروفون يعمل تلقائياً';
+        fb.classList.remove('hidden');
+      }
+    } else if (state === 'restarting') {
+      setVoiceListeningUI(true, '🟡 يعيد الاتصال...');
+      if (fb && detail) {
+        fb.textContent = `🟡 ${detail}`;
+        fb.classList.remove('hidden');
+      }
+    } else if (state === 'offline_rms') {
+      setVoiceListeningUI(false, 'التنين يسمع الصوت');
+      if (fb && detail) {
+        fb.textContent = `🐉 ${detail}`;
+        fb.classList.remove('hidden');
+      }
+    } else if (state === 'permission' || state === 'unavailable') {
+      handsFreeActive = false;
+      setVoiceListeningUI(false, 'اضغطي لتفعيل الصوت');
+      if (fb && detail) {
+        fb.textContent = `🔴 ${detail}`;
+        fb.classList.remove('hidden');
+      }
+    }
+  };
+
   window._receiveNativeVoiceInterim = (text) => {
     if (!text) return;
     const fb = document.getElementById('voiceFeedback');
@@ -535,17 +569,23 @@
   }
 
   function toast(msg, type = 'info') {
+    if (isAndroidNative() && typeof window.AndroidBridge.notifyOverlayToast === 'function') {
+      try { window.AndroidBridge.notifyOverlayToast(String(msg || ''), type); } catch (_) {}
+    }
     const colors = {
-      info: 'bg-slate-800 border-sky-500/50 text-sky-100',
-      success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-100',
-      warn: 'bg-amber-950/90 border-amber-500/60 text-amber-100',
-      error: 'bg-rose-950/90 border-rose-500/60 text-rose-100'
+      info: 'bg-slate-900/90 border-sky-500/60 text-sky-100',
+      success: 'bg-emerald-950/90 border-emerald-500/70 text-emerald-100',
+      warn: 'bg-amber-950/90 border-amber-500/70 text-amber-100',
+      error: 'bg-rose-950/90 border-rose-500/70 text-rose-100'
     };
+    const box = document.getElementById('toastContainer');
+    if (!box) return;
+    while (box.children.length >= 3) box.firstChild.remove();
     const el = document.createElement('div');
-    el.className = `px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold ${colors[type] || colors.info}`;
+    el.className = `pointer-events-none px-3 py-1.5 rounded-xl border shadow-lg text-xs font-bold leading-snug backdrop-blur-sm ${colors[type] || colors.info}`;
     el.textContent = msg;
-    document.getElementById('toastContainer').appendChild(el);
-    setTimeout(() => el.remove(), 3500);
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
   }
 
   function speakArabic(text, force = false) {
@@ -833,13 +873,31 @@
 
     // 7. Traffic light quick states
     if (has('هدوء', 'اخضر', 'التزام')) {
-      return done(() => { db.traffic.state = 'green'; saveDB(); updateMiniBadges(); if (db.activeModule === 'traffic') renderActiveModule(); }, 'إشارة المرور: هدوء والتزام');
+      return done(() => {
+        db.traffic.state = 'green';
+        saveDB();
+        updateMiniBadges();
+        if (isAndroidNative() && window.AndroidBridge.syncOverlayTraffic) window.AndroidBridge.syncOverlayTraffic(0);
+        if (db.activeModule === 'traffic') renderActiveModule();
+      }, 'إشارة المرور: هدوء والتزام');
     }
     if (has('اصفر', 'تنبيه', 'انتباه')) {
-      return done(() => { db.traffic.state = 'yellow'; saveDB(); updateMiniBadges(); if (db.activeModule === 'traffic') renderActiveModule(); }, 'إشارة المرور: تنبيه', 'warn');
+      return done(() => {
+        db.traffic.state = 'yellow';
+        saveDB();
+        updateMiniBadges();
+        if (isAndroidNative() && window.AndroidBridge.syncOverlayTraffic) window.AndroidBridge.syncOverlayTraffic(1);
+        if (db.activeModule === 'traffic') renderActiveModule();
+      }, 'إشارة المرور: تنبيه', 'warn');
     }
     if (has('احمر', 'توقف', 'صوت عالي', 'ازعاج', 'سكوت')) {
-      return done(() => { db.traffic.state = 'red'; saveDB(); updateMiniBadges(); if (db.activeModule === 'traffic') renderActiveModule(); }, 'إشارة المرور: توقف للهدوء', 'error');
+      return done(() => {
+        db.traffic.state = 'red';
+        saveDB();
+        updateMiniBadges();
+        if (isAndroidNative() && window.AndroidBridge.syncOverlayTraffic) window.AndroidBridge.syncOverlayTraffic(2);
+        if (db.activeModule === 'traffic') renderActiveModule();
+      }, 'إشارة المرور: توقف للهدوء', 'error');
     }
 
     // 8. Dragon manual stage preview
@@ -896,6 +954,7 @@
     timerSeconds = mins * 60;
     timerModeLabel = label;
     timerRunning = true;
+    if (isAndroidNative() && window.AndroidBridge.syncOverlayTimer) window.AndroidBridge.syncOverlayTimer(timerSeconds);
     timerInterval = setInterval(() => {
       if (timerSeconds > 0) {
         timerSeconds--;
@@ -917,11 +976,13 @@
   function pauseTimer() {
     clearInterval(timerInterval);
     timerRunning = false;
+    if (isAndroidNative() && window.AndroidBridge.syncOverlayPause) window.AndroidBridge.syncOverlayPause();
   }
 
   function resumeTimer() {
     if (timerRunning || timerSeconds <= 0) return;
     timerRunning = true;
+    if (isAndroidNative() && window.AndroidBridge.syncOverlayTimer) window.AndroidBridge.syncOverlayTimer(timerSeconds);
     timerInterval = setInterval(() => {
       if (timerSeconds > 0) {
         timerSeconds--;
@@ -1474,8 +1535,14 @@
     `;
     updateDragonVideoSrc(true);
     updateDragonUI();
-    document.getElementById('btnStartMic').onclick = startMicMonitor;
-    document.getElementById('btnStopMic').onclick = stopMicMonitor;
+    document.getElementById('btnStartMic').onclick = () => {
+      if (isAndroidNative()) startHandsFreeMode(true);
+      else startMicMonitor();
+    };
+    document.getElementById('btnStopMic').onclick = () => {
+      if (isAndroidNative()) stopHandsFreeMode();
+      stopMicMonitor();
+    };
     document.getElementById('dragonSensSlider').oninput = (e) => {
       db.dragon.sensitivity = Number(e.target.value);
       document.getElementById('sensValLbl').textContent = db.dragon.sensitivity + ' dB';
@@ -2638,6 +2705,8 @@
     saveDB(); toast('تم اعتماد الرسالة ونسخها جاهزة للإرسال', 'success'); renderActiveModule();
   };
 
+  let webSpeechErrors = 0;
+
   function startWebSpeechLoop() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return false;
@@ -2655,9 +2724,20 @@
     let finalExecutedForPhrase = false;
 
     activeSpeechRec = rec;
-    setVoiceListeningUI(true, 'يستمع تلقائياً...');
+    setVoiceListeningUI(true, '🟡 يبدأ الاستماع...');
+
+    rec.onstart = () => {
+      webSpeechErrors = 0;
+      setVoiceListeningUI(true, '🟢 يسمعك تلقائياً');
+      const fb = document.getElementById('voiceFeedback');
+      if (fb) {
+        fb.textContent = `🟢 الميكروفون يعمل الآن (${rec.lang})`;
+        fb.classList.remove('hidden');
+      }
+    };
 
     rec.onresult = (e) => {
+      webSpeechErrors = 0;
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
         const t = (res[0] && res[0].transcript ? res[0].transcript : '').trim();
@@ -2679,22 +2759,36 @@
     };
 
     rec.onerror = (ev) => {
-      if (ev.error === 'language-not-supported' && speechLangIdx < SPEECH_LANGS.length - 1) {
-        speechLangIdx++;
+      const fb = document.getElementById('voiceFeedback');
+      if (ev.error === 'language-not-supported') {
+        if (speechLangIdx < SPEECH_LANGS.length - 1) {
+          speechLangIdx++;
+        } else {
+          speechLangIdx = 0;
+        }
+        if (fb) { fb.textContent = `🟡 تجربة اللهجة: ${SPEECH_LANGS[speechLangIdx]}`; fb.classList.remove('hidden'); }
         return;
       }
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         handsFreeActive = false;
-        setVoiceListeningUI(false);
-        toast('يرجى السماح بإذن الميكروفون من المتصفح لتشغيل الاستماع التلقائي.', 'warn');
+        setVoiceListeningUI(false, '🔴 فعّلي إذن الميكروفون');
+        if (fb) { fb.textContent = '🔴 يرجى السماح بإذن الميكروفون من المتصفح'; fb.classList.remove('hidden'); }
+        toast('يرجى السماح بإذن الميكروفون من شريط العنوان لتشغيل الصوت تلقائياً.', 'warn');
         return;
       }
-      // Quietly ignore no-speech / aborted during continuous classroom mode
-      if (!handsFreeActive && ev.error !== 'no-speech' && ev.error !== 'aborted') {
-        const msg = ev.error === 'network'
-          ? 'التعرف الصوتي يحتاج اتصالاً بالإنترنت.'
-          : 'تعذر التقاط الصوت مؤقتاً، جربي مجدداً.';
-        toast(msg, 'warn');
+      if (ev.error === 'audio-capture') {
+        webSpeechErrors++;
+        if (fb) { fb.textContent = '🔴 الميكروفون مشغول بتطبيق آخر'; fb.classList.remove('hidden'); }
+        return;
+      }
+      if (ev.error === 'network') {
+        webSpeechErrors++;
+        if (fb) { fb.textContent = '🟡 التعرف الصوتي يحتاج إنترنت — جاري إعادة المحاولة'; fb.classList.remove('hidden'); }
+        return;
+      }
+      // Quietly ignore normal silence ('no-speech') or quick restart ('aborted')
+      if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
+        webSpeechErrors++;
       }
     };
 
@@ -2704,10 +2798,11 @@
       }
       activeSpeechRec = null;
       if (handsFreeActive) {
+        const delay = webSpeechErrors >= 3 ? 1800 : (webSpeechErrors >= 1 ? 900 : 400);
         clearTimeout(handsFreeRestartTimer);
         handsFreeRestartTimer = setTimeout(() => {
           if (handsFreeActive) startWebSpeechLoop();
-        }, 450);
+        }, delay);
       } else {
         setVoiceListeningUI(false);
       }
@@ -2719,10 +2814,11 @@
     } catch (_) {
       activeSpeechRec = null;
       if (handsFreeActive) {
+        webSpeechErrors++;
         clearTimeout(handsFreeRestartTimer);
         handsFreeRestartTimer = setTimeout(() => {
           if (handsFreeActive) startWebSpeechLoop();
-        }, 900);
+        }, 1200);
       }
       return false;
     }
@@ -2730,26 +2826,27 @@
 
   function startHandsFreeMode(announce = false) {
     handsFreeActive = true;
-    setVoiceListeningUI(true, 'يستمع تلقائياً...');
+    setVoiceListeningUI(true, '🟡 يبدأ الاستماع...');
 
-    // Android APK: use headless continuous native SpeechRecognizer that ALSO feeds live Dragon RMS levels!
+    // Android APK: unified headless continuous native SpeechRecognizer + live Dragon RMS (zero conflict!)
     if (isAndroidNative() && typeof window.AndroidBridge.startContinuousListening === 'function') {
       window.AndroidBridge.startContinuousListening('ar-JO');
-      if (announce) toast('تم تشغيل الاستماع التلقائي والتنين معاً', 'success');
+      if (announce) toast('تم تفعيل الاستماع التلقائي والتنين معاً', 'success');
       return;
     }
 
-    // Web / PWA: start both live Dragon mic monitor AND continuous Web Speech Recognition
-    if (!micActive) {
+    // Mobile browsers (Chrome on Android / Safari on iOS):
+    // Do NOT run getUserMedia() concurrently with SpeechRecognition — mobile hardware locks the mic!
+    if (!isMobileBrowser() && !micActive) {
       startMicMonitor().catch(() => {});
     }
     const ok = startWebSpeechLoop();
     if (!ok) {
       handsFreeActive = false;
-      setVoiceListeningUI(false);
-      if (announce) toast('المتصفح لا يدعم التعرف الصوتي المباشر؛ جربي Chrome أو تطبيق الأندرويد.', 'warn');
+      setVoiceListeningUI(false, 'اكتبي الأمر أو استخدمي APK');
+      if (announce) toast('هذا المتصفح لا يدعم التعرف الصوتي المستمر؛ جربي Chrome أو تطبيق الأندرويد (APK).', 'warn');
     } else if (announce) {
-      toast('الوضع التلقائي يعمل الآن — تحدثي مباشرة وسيستجيب ويتحرك معك', 'success');
+      toast('الوضع التلقائي يعمل الآن — تحدثي مباشرة وسيستجيب معك', 'success');
     }
   }
 
